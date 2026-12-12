@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Famous Auto Glass — Today's calls</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #eef1f4; color: #1c2733; font-size: 17px; line-height: 1.45;
+  }
+  .phone { max-width: 480px; margin: 0 auto; background: #f7f9fb; min-height: 100vh; box-shadow: 0 0 24px rgba(20,40,60,.12); }
+  header { background: #123a5c; color: #fff; padding: 20px 18px 16px; }
+  header h1 { font-size: 24px; font-weight: 700; letter-spacing: .2px; }
+  header .sub { font-size: 19px; font-weight: 600; margin-top: 2px; }
+  header .status-line { margin-top: 10px; background: rgba(255,255,255,.14); border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+  header .counts { margin-top: 10px; font-size: 15px; color: #cfe0ef; }
+  .demo-banner { background: #fff4d6; color: #6b5310; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 12px; border-bottom: 1px solid #ecd9a0; }
+  .tabs { display: flex; gap: 8px; padding: 14px 14px 4px; }
+  .tab {
+    flex: 1; padding: 13px 6px; font-size: 17px; font-weight: 700; border: 2px solid #c9d6e2;
+    background: #fff; color: #33506b; border-radius: 12px; cursor: pointer;
+  }
+  .tab.active { background: #123a5c; border-color: #123a5c; color: #fff; }
+  .list { padding: 12px 14px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #fff; border: 1px solid #dde6ee; border-radius: 16px; padding: 16px; cursor: pointer; }
+  .card.urgent { border: 2px solid #d64545; }
+  .urgent-line { color: #c22f2f; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
+  .night-line { color: #5b6b7a; font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+  .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .name { font-size: 22px; font-weight: 800; }
+  .time { color: #5b6b7a; font-size: 15px; white-space: nowrap; }
+  .car { font-size: 18px; font-weight: 600; margin-top: 4px; }
+  .where, .money { color: #3c4f61; margin-top: 3px; font-size: 16px; }
+  .money { font-weight: 700; }
+  .pill { display: inline-block; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-top: 10px; }
+  .pill.New { background: #dcecfb; color: #14509c; }
+  .pill.Called { background: #fdeeda; color: #9a5b12; }
+  .pill.Quotation { background: #ece3fb; color: #5b3a9e; }
+  .pill.Job { background: #dcf3e2; color: #1c6b34; }
+  .pill.Done { background: #e6eaee; color: #5b6b7a; }
+  .card-buttons { display: flex; gap: 10px; margin-top: 14px; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn-call {
+    flex: 1.2; background: #1c7c3c; color: #fff; border: none; border-radius: 12px;
+    padding: 15px 8px; font-size: 17px; font-weight: 800;
+  }
+  .btn-plain {
+    flex: 1; background: #fff; color: #123a5c; border: 2px solid #123a5c; border-radius: 12px;
+    padding: 15px 8px; font-size: 17px; font-weight: 700;
+  }
+  .empty { text-align: center; color: #5b6b7a; padding: 40px 20px; font-size: 17px; }
+  /* Detail */
+  .detail { display: none; padding-bottom: 110px; }
+  .detail.open { display: block; }
+  .back-bar { padding: 14px; }
+  .back-btn { background: none; border: none; color: #123a5c; font-size: 18px; font-weight: 800; padding: 6px 2px; }
+  .detail-title { font-size: 20px; font-weight: 800; margin-left: 8px; }
+  .block { background: #fff; border: 1px solid #dde6ee; border-radius: 16px; margin: 0 14px 14px; padding: 16px; }
+  .block h3 { font-size: 14px; letter-spacing: 1.2px; color: #7a8b9a; margin-bottom: 10px; }
+  .summary { font-size: 19px; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid #eef2f6; }
+  .row:last-child { border-bottom: none; }
+  .row .k { color: #5b6b7a; }
+  .row .v { font-weight: 700; text-align: right; }
+  .ok { color: #1c6b34; font-weight: 700; }
+  .check { color: #9a5b12; font-weight: 700; }
+  .ask { background: #fff8e6; border: 1px solid #ecd9a0; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 16px; }
+  .reminder { background: #eef5ee; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-weight: 700; color: #245c33; }
+  .listen-btn {
+    width: 100%; background: #123a5c; color: #fff; border: none; border-radius: 12px;
+    padding: 16px; font-size: 18px; font-weight: 800;
+  }
+  .said-btn { width: 100%; background: none; border: none; color: #123a5c; font-size: 17px; font-weight: 800; padding: 14px 4px 4px; text-align: left; }
+  .said { display: none; margin-top: 10px; background: #f7f9fb; border-radius: 10px; padding: 12px; font-size: 16px; }
+  .said.open { display: block; }
+  .said p { margin-bottom: 10px; }
+  .said b { color: #123a5c; }
+  .call-note { color: #5b6b7a; font-size: 15px; margin-top: 12px; }
+  .status-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+  .step {
+    border: 2px solid #c9d6e2; background: #fff; color: #33506b; border-radius: 999px;
+    padding: 10px 14px; font-size: 16px; font-weight: 700;
+  }
+  .step.current { background: #123a5c; border-color: #123a5c; color: #fff; }
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px;
+    background: #fff; border-top: 1px solid #dde6ee; padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    display: none; gap: 10px;
+  }
+  .bottom-bar.open { display: flex; }
+  .btn-quote { flex: 1.2; background: #123a5c; color: #fff; border: none; border-radius: 12px; padding: 15px 8px; font-size: 17px; font-weight: 800; }
+  /* Quotation sheet */
+  .sheet-wrap { display: none; position: fixed; inset: 0; background: rgba(15,30,45,.55); z-index: 20; }
+  .sheet-wrap.open { display: block; }
+  .sheet {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px;
+    background: #fff; border-radius: 20px 20px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+    max-height: 92vh; overflow-y: auto;
+  }
+  .sheet h2 { font-size: 21px; margin-bottom: 6px; }
+  .sheet .hint { color: #5b6b7a; margin-bottom: 14px; }
+  .price-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .price-row label { font-weight: 800; font-size: 18px; }
+  .price-row input {
+    flex: 1; font-size: 22px; font-weight: 800; padding: 12px; border: 2px solid #123a5c;
+    border-radius: 12px; width: 100%;
+  }
+  .msg-preview { background: #f0f7ee; border: 1px solid #cfe3cf; border-radius: 12px; padding: 14px; font-size: 17px; margin-bottom: 16px; }
+  .sheet-buttons { display: flex; gap: 10px; }
+  .toast {
+    display: none; position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+    background: #1c2733; color: #fff; padding: 13px 18px; border-radius: 12px; font-size: 16px;
+    font-weight: 700; z-index: 30; max-width: 92vw; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- LIST SCREEN -->
+  <div id="listScreen">
+    <header>
+      <h1>Famous Auto Glass</h1>
+      <div class="sub">Today's calls</div>
+      <div class="status-line">Shop phone rings first. AI picks up if nobody answers.</div>
+      <div class="counts" id="countsLine"></div>
+    </header>
+    <div class="demo-banner">Demo — sample customers, not real calls</div>
+    <div class="tabs">
+      <button class="tab active" data-tab="new" onclick="setTab('new')">New</button>
+      <button class="tab" data-tab="today" onclick="setTab('today')">Today</button>
+      <button class="tab" data-tab="all" onclick="setTab('all')">All</button>
+    </div>
+    <div class="list" id="cardList"></div>
+  </div>
+
+  <!-- DETAIL SCREEN -->
+  <div class="detail" id="detailScreen">
+    <div class="back-bar">
+      <button class="back-btn" onclick="closeDetail()">‹ Back</button>
+      <span class="detail-title">Quotation request</span>
+    </div>
+    <div id="detailBody"></div>
+  </div>
+
+  <!-- Bottom buttons on detail -->
+  <div class="bottom-bar" id="bottomBar">
+    <button class="btn-call" onclick="callCustomer(currentId)">📞 Call customer</button>
+    <button class="btn-quote" onclick="openQuote()">Send quotation</button>
+  </div>
+
+  <!-- Quotation sheet -->
+  <div class="sheet-wrap" id="sheetWrap">
+    <div class="sheet">
+      <h2>Send quotation</h2>
+      <div class="hint" id="quoteHint">Message is ready. Just type the price.</div>
+      <div class="price-row" id="priceRow">
+        <label for="priceInput">Price $</label>
+        <input id="priceInput" type="number" inputmode="decimal" placeholder="0" oninput="renderQuoteMsg()">
+      </div>
+      <div class="msg-preview" id="quoteMsg"></div>
+      <div class="sheet-buttons">
+        <button class="btn-plain" onclick="closeQuote()">Go back</button>
+        <button class="btn-call" onclick="sendQuote()">Send on WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+var requests = [
+  {
+    id: 1, urgent: "car broken into", night: false, today: true, time: "9:42 PM",
+    name: "Harpreet S.", car: "2021 Honda CR-V", glass: "Driver door glass broken",
+    city: "Brampton", intersection: "Queen St & Dixie Rd", place: "Come to customer",
+    money: "Insurance", status: "New",
+    summary: "Car was broken into last night. Driver door glass is fully broken. Car is at home in Brampton and cannot be left like this. Paying through insurance.",
+    damage: "Fully broken, glass pieces inside the door",
+    vin: "2HKRW2H5XMH204817", vinLabel: "check",
+    features: { camera: "Yes", rain: "No", heated: "Not told", hud: "No" },
+    when: "As soon as possible today", parking: "",
+    insurer: "TD", claim: "Not told",
+    phone: "647-555-0123", email: "harpreet.s@gmail.com", emailLabel: "ok", messageOk: "Yes",
+    callNote: "Call came today 9:42 PM · AI picked up after the shop phone rang 10 seconds",
+    listen: "3 min 20 sec",
+    said: [
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is busy, so I picked up. This call is recorded. How can I help?"],
+      ["Customer", "Someone broke into my car last night. The driver side window is fully broken."],
+      ["AI", "Sorry to hear that. I will take your details so the team can call you back with a quotation. What is your name and the car model?"],
+      ["Customer", "Harpreet. 2021 Honda CR-V. I am in Brampton, near Queen and Dixie. Can you come to my home?"],
+      ["AI", "Yes, mobile service is available. Will this be through insurance or are you paying yourself?"],
+      ["Customer", "Insurance. TD. I have not made the claim yet."]
+    ]
+  },
+  {
+    id: 2, urgent: "", night: true, today: true, time: "2:15 AM",
+    name: "Maria G.", car: "2019 Toyota Corolla", glass: "Back glass broken",
+    city: "Toronto", intersection: "Danforth Ave & Victoria Park Ave", place: "Come to customer",
+    money: "Customer paying herself", status: "New",
+    summary: "Back glass cracked fully, maybe from cold. Car parked at home in Toronto. Wants price first, then will decide the day.",
+    damage: "Full crack across the back glass",
+    vin: "", vinLabel: "none",
+    features: { camera: "No", rain: "No", heated: "Yes", hud: "No" },
+    when: "Any time this week", parking: "",
+    insurer: "", claim: "",
+    phone: "416-555-0184", email: "maria.g@hotmail.com", emailLabel: "check", messageOk: "Yes",
+    callNote: "Night call · AI picked up straight away",
+    listen: "2 min 45 sec",
+    said: [
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant, picking up after hours. This call is recorded. How can I help?"],
+      ["Customer", "My back glass is cracked fully. It is a 2019 Corolla."],
+      ["AI", "I will take your details and the team will call in the morning with a quotation. Are you paying yourself or through insurance?"],
+      ["Customer", "Myself. Please tell me the price first."]
+    ]
+  },
+  {
+    id: 3, urgent: "", night: false, today: true, time: "11:05 AM",
+    name: "Gurpreet K.", car: "2022 Hyundai Elantra", glass: "Windshield cracked",
+    city: "Mississauga", intersection: "Hurontario St & Eglinton Ave", place: "Come to customer",
+    money: "Insurance", status: "New",
+    summary: "Stone hit the windshield on the highway. Long crack on the driver side. Wants it done tomorrow morning at her office in Mississauga. Paying through insurance.",
+    damage: "Long crack, driver side, longer than a credit card",
+    vin: "KMHLM4AG9NU318204", vinLabel: "ok",
+    features: { camera: "Not told", rain: "Yes", heated: "No", hud: "No" },
+    when: "Tomorrow morning", parking: "Office parking, ground level",
+    insurer: "Intact", claim: "No",
+    phone: "905-555-0147", email: "gurpreet.k@gmail.com", emailLabel: "ok", messageOk: "Yes",
+    callNote: "Call came today 11:05 AM · AI picked up after the shop phone rang 10 seconds",
+    listen: "4 min 05 sec",
+    said: [
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is on another call, so I picked up. This call is recorded."],
+      ["Customer", "A stone hit my windshield on the highway. There is a long crack now."],
+      ["AI", "Which car is it, and which city are you in?"],
+      ["Customer", "2022 Elantra. Mississauga. Can you come to my office tomorrow morning?"],
+      ["AI", "Mobile service is available. The team will confirm the time and quotation. Is this through insurance?"],
+      ["Customer", "Yes, Intact. I have not started the claim."]
+    ]
+  },
+  {
+    id: 4, urgent: "", night: false, today: true, time: "10:30 AM",
+    name: "David L.", car: "2022 Ford F-150", glass: "Windshield chip",
+    city: "Vaughan", intersection: "", place: "Customer will come to shop",
+    money: "Customer paying himself", status: "Quotation sent",
+    summary: "Small chip on the windshield, smaller than a coin. Wants repair if possible. Will come to the shop on Saturday.",
+    damage: "Chip, smaller than a coin, passenger side",
+    vin: "1FTFW1E85NFA90231", vinLabel: "ok",
+    features: { camera: "Yes", rain: "Yes", heated: "No", hud: "No" },
+    when: "Saturday morning", parking: "",
+    insurer: "", claim: "",
+    phone: "647-555-0192", email: "david.l@outlook.com", emailLabel: "ok", messageOk: "Yes",
+    callNote: "Call came today 10:30 AM · AI picked up after the shop phone rang 10 seconds",
+    listen: "2 min 10 sec",
+    said: [
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. This call is recorded. How can I help?"],
+      ["Customer", "Small chip on my F-150 windshield. Can it be repaired?"],
+      ["AI", "The team will check and confirm. I will take your details for a quotation."]
+    ]
+  },
+  {
+    id: 5, urgent: "", night: false, today: true, time: "8:50 AM",
+    name: "Simran P.", car: "2020 Nissan Rogue", glass: "Side window broken",
+    city: "Brampton", intersection: "Bovaird Dr & Kennedy Rd", place: "Come to customer",
+    money: "Customer paying herself", status: "Job booked",
+    summary: "Rear side window broken. Quotation accepted. Job booked for today evening at home in Brampton.",
+    damage: "Fully broken rear side window",
+    vin: "JN8AT2MT5LW204556", vinLabel: "ok",
+    features: { camera: "No", rain: "No", heated: "No", hud: "No" },
+    when: "Today evening", parking: "Driveway",
+    insurer: "", claim: "",
+    phone: "437-555-0119", email: "simran.p@gmail.com", emailLabel: "ok", messageOk: "Yes",
+    callNote: "Call came today 8:50 AM · Shop phone was answered by the team",
+    listen: "1 min 55 sec",
+    said: [
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. This call is recorded."],
+      ["Customer", "My Rogue side window is broken. I need it today if possible."]
+    ]
+  },
+  {
+    id: 6, urgent: "", night: false, today: false, time: "Yesterday 6:20 PM",
+    name: "Ahmed R.", car: "2018 Honda Civic", glass: "Windshield replaced",
+    city: "North York", intersection: "Yonge St & Finch Ave", place: "Come to customer",
+    money: "Insurance", status: "Done",
+    summary: "Windshield replaced yesterday at customer's home. Job finished. Insurance paperwork sent.",
+    damage: "Cracked windshield — replaced",
+    vin: "2HGFC2F59JH501278", vinLabel: "ok",
+    features: { camera: "Yes", rain: "No", heated: "No", hud: "No" },
+    when: "Done yesterday", parking: "",
+    insurer: "Aviva", claim: "Yes",
+    phone: "647-555-0163", email: "ahmed.r@gmail.com", emailLabel: "ok", messageOk: "Yes",
+    callNote: "Call came yesterday 6:20 PM · AI picked up after the shop phone rang 10 seconds",
+    listen: "3 min 40 sec",
+    said: [
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. This call is recorded."],
+      ["Customer", "My Civic windshield is cracked. I want it replaced at home."]
+    ]
+  }
+];
+
+var statuses = ["New", "Called back", "Quotation sent", "Job booked", "Done"];
+var currentTab = "new";
+var currentId = null;
+
+function byId(id) { return requests.find(function(r) { return r.id === id; }); }
+function pillClass(s) { return "pill " + s.split(" ")[0]; }
+
+function renderCounts() {
+  var newCount = requests.filter(function(r) { return r.status === "New"; }).length;
+  var urgentCount = requests.filter(function(r) { return r.urgent && r.status === "New"; }).length;
+  var todayCount = requests.filter(function(r) { return r.today; }).length;
+  document.getElementById("countsLine").textContent =
+    "Today: " + todayCount + " calls · " + newCount + " new quotation requests" +
+    (urgentCount ? " · " + urgentCount + " urgent" : "");
+  document.querySelector('[data-tab="new"]').textContent = "New (" + newCount + ")";
+}
+
+function visibleRequests() {
+  var list = requests.slice();
+  if (currentTab === "new") list = list.filter(function(r) { return r.status === "New"; });
+  if (currentTab === "today") list = list.filter(function(r) { return r.today && r.status !== "Done"; });
+  list.sort(function(a, b) {
+    var au = (a.urgent && a.status === "New") ? 0 : 1;
+    var bu = (b.urgent && b.status === "New") ? 0 : 1;
+    return au - bu || a.id - b.id;
+  });
+  return list;
+}
+
+function renderList() {
+  renderCounts();
+  var box = document.getElementById("cardList");
+  var list = visibleRequests();
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">No requests here right now.<br>New calls will show up here by themselves.</div>';
+    return;
+  }
+  box.innerHTML = list.map(function(r) {
+    var top = "";
+    if (r.urgent && r.status === "New") top = '<div class="urgent-line">🔴 URGENT — ' + r.urgent + '</div>';
+    else if (r.night && r.status === "New") top = '<div class="night-line">Night call — call back this morning</div>';
+    var where = r.city + (r.intersection ? ", near " + r.intersection : "") + " · " + r.place;
+    return '<div class="card' + (r.urgent && r.status === "New" ? " urgent" : "") + '" onclick="openDetail(' + r.id + ')">' +
+      top +
+      '<div class="card-top"><div class="name">' + r.name + '</div><div class="time">' + r.time + '</div></div>' +
+      '<div class="car">' + r.car + ' — ' + r.glass + '</div>' +
+      '<div class="where">' + where + '</div>' +
+      '<div class="money">' + r.money + '</div>' +
+      '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span>' +
+      '<div class="card-buttons">' +
+        '<button class="btn-call" onclick="event.stopPropagation(); callCustomer(' + r.id + ')">📞 Call customer</button>' +
+        '<button class="btn-plain" onclick="event.stopPropagation(); openDetail(' + r.id + ')">See details ›</button>' +
+      '</div></div>';
+  }).join("");
+}
+
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab").forEach(function(t) {
+    t.classList.toggle("active", t.getAttribute("data-tab") === tab);
+  });
+  renderList();
+}
+
+function featureRow(label, value) {
+  var v = value === "Not told" ? '<span class="check">Not told — please ask</span>' : value;
+  return '<div class="row"><span class="k">' + label + '</span><span class="v">' + v + '</span></div>';
+}
+
+function openDetail(id) {
+  currentId = id;
+  var r = byId(id);
+  var vinHtml;
+  if (r.vinLabel === "ok") vinHtml = r.vin + ' <span class="ok">✓ Customer confirmed it</span>';
+  else if (r.vinLabel === "check") vinHtml = r.vin + ' <span class="check">⚠ Please check this VIN</span>';
+  else vinHtml = '<span class="check">VIN not given — ask if you need it</span>';
+  var emailHtml = r.email + (r.emailLabel === "ok"
+    ? ' <span class="ok">✓ confirmed</span>'
+    : ' <span class="check">⚠ please check spelling</span>');
+  var askHtml = "";
+  if (r.features.camera === "Not told") {
+    askHtml = '<div class="ask">Ask on the call: “Does your car have a camera behind the rear-view mirror?”</div>';
+  }
+  var moneyRows = r.money === "Insurance"
+    ? '<div class="row"><span class="k">Paying</span><span class="v">Through insurance</span></div>' +
+      (r.insurer ? '<div class="row"><span class="k">Insurance company</span><span class="v">' + r.insurer + '</span></div>' : "") +
+      '<div class="row"><span class="k">Claim already made</span><span class="v">' + (r.claim || "Not told") + '</span></div>'
+    : '<div class="row"><span class="k">Paying</span><span class="v">Customer himself/herself</span></div>';
+
+  document.getElementById("detailBody").innerHTML =
+    '<div class="block"><div class="summary">' + r.summary + '</div>' +
+      '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span></div>' +
+
+    '<div class="block"><h3>THE CAR</h3>' +
+      '<div class="row"><span class="k">Car</span><span class="v">' + r.car + '</span></div>' +
+      '<div class="row"><span class="k">Glass needed</span><span class="v">' + r.glass + '</span></div>' +
+      '<div class="row"><span class="k">Damage</span><span class="v">' + r.damage + '</span></div>' +
+      '<div class="row"><span class="k">VIN</span><span class="v">' + vinHtml + '</span></div>' +
+      featureRow("Camera behind the mirror (lane assist / ADAS)?", r.features.camera) +
+      featureRow("Rain sensor?", r.features.rain) +
+      featureRow("Heated windshield?", r.features.heated) +
+      featureRow("Heads-up display?", r.features.hud) +
+      askHtml +
+    '</div>' +
+
+    '<div class="block"><h3>WHERE AND WHEN</h3>' +
+      '<div class="row"><span class="k">City</span><span class="v">' + r.city + '</span></div>' +
+      '<div class="row"><span class="k">Nearest intersection</span><span class="v">' + (r.intersection || "Not told") + '</span></div>' +
+      '<div class="row"><span class="k">Job place</span><span class="v">' + r.place + '</span></div>' +
+      '<div class="row"><span class="k">Customer wants</span><span class="v">' + r.when + '</span></div>' +
+      (r.parking ? '<div class="row"><span class="k">Parking</span><span class="v">' + r.parking + '</span></div>' : "") +
+    '</div>' +
+
+    '<div class="block"><h3>MONEY</h3>' + moneyRows +
+      '<div class="reminder">AI did not tell the customer any price. Price is yours to give.</div>' +
+    '</div>' +
+
+    '<div class="block"><h3>THE CUSTOMER</h3>' +
+      '<div class="row"><span class="k">Name</span><span class="v">' + r.name + '</span></div>' +
+      '<div class="row"><span class="k">Phone</span><span class="v">📞 ' + r.phone + '</span></div>' +
+      '<div class="row"><span class="k">Email</span><span class="v">' + emailHtml + '</span></div>' +
+      '<div class="row"><span class="k">OK to message</span><span class="v">' + r.messageOk + ' — customer agreed on the call</span></div>' +
+    '</div>' +
+
+    '<div class="block"><h3>HOW IS THIS JOB GOING?</h3>' +
+      '<div class="status-steps">' +
+        statuses.map(function(s) {
+          return '<button class="step' + (s === r.status ? " current" : "") + '" onclick="setStatus(\'' + s + '\')">' + s + '</button>';
+        }).join("") +
+      '</div>' +
+    '</div>' +
+
+    '<div class="block">' +
+      '<button class="listen-btn" onclick="listenDemo()">▶ Listen to the call (' + r.listen + ')</button>' +
+      '<button class="said-btn" onclick="toggleSaid()">What the customer said ›</button>' +
+      '<div class="said" id="saidBox">' +
+        r.said.map(function(line) { return "<p><b>" + line[0] + ":</b> " + line[1] + "</p>"; }).join("") +
+      '</div>' +
+      '<div class="call-note">' + r.callNote + '</div>' +
+    '</div>';
+
+  document.getElementById("listScreen").style.display = "none";
+  document.getElementById("detailScreen").classList.add("open");
+  document.getElementById("bottomBar").classList.add("open");
+  window.scrollTo(0, 0);
+}
+
+function closeDetail() {
+  currentId = null;
+  document.getElementById("detailScreen").classList.remove("open");
+  document.getElementById("bottomBar").classList.remove("open");
+  document.getElementById("listScreen").style.display = "block";
+  renderList();
+}
+
+function setStatus(s) {
+  var r = byId(currentId);
+  r.status = s;
+  openDetail(currentId);
+  showToast("Marked as: " + s);
+}
+
+function callCustomer(id) {
+  var r = byId(id);
+  if (r.status === "New") r.status = "Called back";
+  showToast("Demo: calling " + r.name + " on " + r.phone + " …");
+  if (currentId === id) openDetail(id); else renderList();
+}
+
+function listenDemo() {
+  showToast("Demo: in the real system, the call recording plays here.");
+}
+
+function toggleSaid() {
+  document.getElementById("saidBox").classList.toggle("open");
+}
+
+function openQuote() {
+  var r = byId(currentId);
+  var insurance = r.money === "Insurance";
+  document.getElementById("priceRow").style.display = insurance ? "none" : "flex";
+  document.getElementById("quoteHint").textContent = insurance
+    ? "Insurance customer — message has no price. Just send it."
+    : "Message is ready. Just type the price.";
+  document.getElementById("priceInput").value = "";
+  renderQuoteMsg();
+  document.getElementById("sheetWrap").classList.add("open");
+}
+
+function renderQuoteMsg() {
+  var r = byId(currentId);
+  var first = r.name.split(" ")[0];
+  var msg;
+  if (r.money === "Insurance") {
+    msg = "Hello " + first + ", this is Famous Auto Glass. We can help with the " +
+      r.glass.toLowerCase() + " on your " + r.car + " and help with your insurance claim paperwork. " +
+      "Please call us at 647-513-0423 or reply here, and we will confirm the next step. Thank you.";
+  } else {
+    var price = document.getElementById("priceInput").value;
+    msg = "Hello " + first + ", this is Famous Auto Glass. For your " + r.car + " — " +
+      r.glass.toLowerCase() + " — the price is $" + (price || "___") +
+      " including fitting" + (r.place === "Come to customer" ? " at your place in " + r.city : " at our shop") +
+      ". Lifetime warranty on our fitting work. Please reply to this message to book a time, or call us at 647-513-0423. Thank you.";
+  }
+  document.getElementById("quoteMsg").textContent = msg;
+}
+
+function closeQuote() {
+  document.getElementById("sheetWrap").classList.remove("open");
+}
+
+function sendQuote() {
+  var r = byId(currentId);
+  if (r.money !== "Insurance" && !document.getElementById("priceInput").value) {
+    showToast("Type the price first.");
+    return;
+  }
+  closeQuote();
+  if (r.status === "New" || r.status === "Called back") r.status = "Quotation sent";
+  openDetail(currentId);
+  showToast("Demo: quotation sent to " + r.name + " on WhatsApp.");
+}
+
+var toastTimer = null;
+function showToast(text) {
+  var t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { t.classList.remove("show"); }, 3200);
+}
+
+renderList();
+</script>
+</body>
+</html>
