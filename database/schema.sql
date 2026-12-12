@@ -1,5 +1,7 @@
--- Famous Auto Glass — production Postgres schema (Phase 3 design)
--- Status: DESIGN ONLY, not applied to any hosted database yet (2026-12-13).
+-- Famous Auto Glass — production Postgres schema
+-- PostgreSQL is the FINAL authoritative database (P0 audit correction
+-- 2026-12-13). Cloudflare D1 is REJECTED as primary DB (no second primary).
+-- Status: DESIGN ONLY, not applied to any hosted database yet.
 -- Local dev mirrors these tables in SQLite (apps/api/server.js).
 -- Every table carries tenant_id so Row Level Security can isolate businesses
 -- when this becomes multi-tenant. One authoritative database only.
@@ -23,13 +25,16 @@ CREATE TABLE customers (
   email       text,
   city        text,
   created_at  timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, phone)
+  UNIQUE (tenant_id, phone),
+  UNIQUE (id, tenant_id)
 );
 
 CREATE TABLE vehicles (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
-  customer_id uuid REFERENCES customers(id),
+  customer_id uuid,
+  FOREIGN KEY (customer_id, tenant_id) REFERENCES customers(id, tenant_id),
+  UNIQUE (id, tenant_id),
   year        int CHECK (year BETWEEN 1980 AND 2100),
   make        text,
   model       text,
@@ -56,15 +61,20 @@ CREATE TABLE calls (
   started_at        timestamptz,
   ended_at          timestamptz,
   created_at        timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, provider_call_id)           -- duplicate webhook = one record
+  UNIQUE (tenant_id, provider_call_id),          -- duplicate webhook = one record
+  UNIQUE (id, tenant_id)
 );
 
 CREATE TABLE leads (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id             uuid NOT NULL REFERENCES tenants(id),
-  call_id               uuid REFERENCES calls(id),
-  customer_id           uuid REFERENCES customers(id),
-  vehicle_id            uuid REFERENCES vehicles(id),
+  call_id               uuid,
+  customer_id           uuid,
+  vehicle_id            uuid,
+  FOREIGN KEY (call_id, tenant_id) REFERENCES calls(id, tenant_id),
+  FOREIGN KEY (customer_id, tenant_id) REFERENCES customers(id, tenant_id),
+  FOREIGN KEY (vehicle_id, tenant_id) REFERENCES vehicles(id, tenant_id),
+  UNIQUE (id, tenant_id),
   status                text NOT NULL DEFAULT 'NEW' CHECK (status IN
     ('NEW','CONTACTED','QUOTE_PENDING','QUOTE_SENT','APPROVED','DECLINED',
      'CLOSED','NEEDS_REVIEW','UNREACHABLE','DUPLICATE_REVIEW','CANCELLED')),
@@ -91,25 +101,29 @@ CREATE INDEX leads_tenant_status_idx ON leads (tenant_id, status, created_at DES
 CREATE TABLE quotes (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id),
-  lead_id       uuid NOT NULL REFERENCES leads(id),
+  lead_id       uuid NOT NULL,
+  FOREIGN KEY (lead_id, tenant_id) REFERENCES leads(id, tenant_id),
+  UNIQUE (id, tenant_id),
   price_cents   int NOT NULL CHECK (price_cents > 0),  -- technician-entered only
   currency      text NOT NULL DEFAULT 'CAD',
   tax_note      text,
   sent_via      text CHECK (sent_via IN ('whatsapp','sms','email','phone')),
-  approved_by   text NOT NULL,                   -- technician who approved sending
+  approved_by   text NOT NULL,                   -- authenticated user id from auth, never request body
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE jobs (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id),
-  lead_id       uuid NOT NULL REFERENCES leads(id),
+  lead_id       uuid NOT NULL,
+  FOREIGN KEY (lead_id, tenant_id) REFERENCES leads(id, tenant_id),
+  UNIQUE (id, tenant_id),
   quote_id      uuid REFERENCES quotes(id),
   status        text NOT NULL DEFAULT 'PENDING_SCHEDULING' CHECK (status IN
     ('PENDING_SCHEDULING','SCHEDULED','ASSIGNED','EN_ROUTE','IN_PROGRESS',
      'WAITING_FOR_PARTS','CALIBRATION_REQUIRED','COMPLETED','CANCELLED')),
   scheduled_for timestamptz,                     -- only after availability checked
-  technician    text,
+  technician    text,  -- legacy label; assigned_user_id is the real identity
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now()
 );
@@ -117,14 +131,18 @@ CREATE TABLE jobs (
 CREATE TABLE notifications (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id),
-  lead_id       uuid REFERENCES leads(id),
+  lead_id       uuid,
+  FOREIGN KEY (lead_id, tenant_id) REFERENCES leads(id, tenant_id),
   channel       text NOT NULL CHECK (channel IN ('whatsapp','email','sms','dashboard')),
   status        text NOT NULL DEFAULT 'PENDING'
                 CHECK (status IN ('PENDING','SENT','FAILED','RETRYING')),
   attempts      int NOT NULL DEFAULT 0,
   last_error    text,
+  provider_message_id text,
+  dedupe_key    text,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  sent_at       timestamptz
+  sent_at       timestamptz,
+  UNIQUE (tenant_id, dedupe_key)
 );
 
 CREATE TABLE audit_log (
@@ -138,7 +156,88 @@ CREATE TABLE audit_log (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
--- Row Level Security (enable when hosted; app sets app.tenant_id per request):
--- ALTER TABLE customers ENABLE ROW LEVEL SECURITY;  -- repeat per table
--- CREATE POLICY tenant_isolation ON customers
---   USING (tenant_id = current_setting('app.tenant_id')::uuid);
+-- Staff identities + roles (approved_by / assigned_user_id reference these)
+CREATE TABLE users (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id),
+  role        text NOT NULL CHECK (role IN ('owner','technician','ai')),
+  display_name text,
+  email       text,
+  active      boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, tenant_id),
+  UNIQUE (tenant_id, email)
+);
+ALTER TABLE jobs ADD CONSTRAINT jobs_assigned_user_fk
+  FOREIGN KEY (assigned_user_id, tenant_id) REFERENCES users(id, tenant_id);
+
+-- Every provider webhook event: duplicate / out-of-order protection + audit
+CREATE TABLE webhook_events (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id         uuid NOT NULL REFERENCES tenants(id),
+  provider          text NOT NULL,
+  provider_event_id text NOT NULL,
+  event_type        text NOT NULL,
+  payload_hash      text,
+  status            text NOT NULL DEFAULT 'PROCESSED'
+                    CHECK (status IN ('RECEIVED','PROCESSED','FAILED','DUPLICATE')),
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, provider, provider_event_id, event_type)
+);
+
+-- Transactional outbox: written in the SAME transaction as the lead;
+-- delivery worker retries from here, so alerts cannot be lost on crash.
+CREATE TABLE outbox (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id),
+  lead_id     uuid,
+  kind        text NOT NULL,
+  channel     text NOT NULL CHECK (channel IN ('whatsapp','email','sms','dashboard')),
+  payload     jsonb NOT NULL DEFAULT '{}'::jsonb,  -- no VIN/full PII in alerts
+  status      text NOT NULL DEFAULT 'PENDING'
+              CHECK (status IN ('PENDING','SENT','FAILED','RETRYING')),
+  attempts    int NOT NULL DEFAULT 0,
+  last_error  text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  sent_at     timestamptz,
+  FOREIGN KEY (lead_id, tenant_id) REFERENCES leads(id, tenant_id),
+  UNIQUE (tenant_id, lead_id, kind, channel)
+);
+
+-- Customer history without risky auto-merge: phone match only SUGGESTS,
+-- a human/system review confirms before records merge (shared family phones).
+CREATE TABLE customer_activity (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id),
+  customer_id uuid,
+  lead_id     uuid,
+  event       text NOT NULL,
+  detail      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (customer_id, tenant_id) REFERENCES customers(id, tenant_id),
+  FOREIGN KEY (lead_id, tenant_id) REFERENCES leads(id, tenant_id)
+);
+
+-- Row Level Security: REAL policies (not comments). App must set
+-- app.tenant_id per request/transaction: SET LOCAL app.tenant_id = '<uuid>';
+-- Missing setting = current_setting(...,true) is NULL = no rows visible.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['customers','vehicles','calls','leads','quotes',
+    'jobs','notifications','audit_log','users','webhook_events','outbox',
+    'customer_activity']
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format(
+      'CREATE POLICY tenant_isolation ON %I '
+      'USING (tenant_id = current_setting(''app.tenant_id'', true)::uuid) '
+      'WITH CHECK (tenant_id = current_setting(''app.tenant_id'', true)::uuid)', t);
+  END LOOP;
+END $$;
+-- tenants table itself: app role gets no blanket access; manage via admin.
+ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_self ON tenants
+  USING (id = current_setting('app.tenant_id', true)::uuid);
