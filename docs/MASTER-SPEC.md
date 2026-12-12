@@ -3,6 +3,16 @@
 Source: founder-pasted master spec 2026-12-12 (23 sections) + founder direct rulings same day.
 This file is the single consolidated spec. Research detail in research/01–07. Rules in RULES.md.
 
+## P0 audit corrections (2026-12-13, override below where conflict)
+- PostgreSQL FINAL authoritative DB; D1 rejected, no second primary.
+- Repo public: https://github.com/somilsharma2000/famous-auto-glass-ai
+- Backend local built (atomic tx, webhook ledger, outbox, tenant isolation,
+  roles; 10/10 + P0 6/6 + E2E 15/15), dashboard API-wired local,
+  LiveKit skeleton built. None of this is hosted/production yet.
+- Recording disclosure only if recording enabled+approved; no warranty
+  claim until client approves written wording.
+- Old US$34–55/mo estimate assumed D1: recalc with Postgres, not fixed price.
+
 ## Founder rulings that override the pasted spec where they conflict
 - Build NOW, demo first; client pays if demo succeeds. Charges not decided yet.
 - Female voice; Canadian English + Punjabi + Hindi with auto-detect (spec said English first — founder ruling wins; platform must be verified for Punjabi, Retell list does not show Punjabi).
