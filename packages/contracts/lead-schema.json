@@ -1,0 +1,492 @@
+{
+    "$id": "famous-auto-glass/lead-schema/v2",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Structured fields extracted from every AI call. Matches the website enquiry form (verified live 2026-12-12) plus insurance, urgency, language and verified flags. Partial leads are valid: save as soon as caller number is known, update as fields arrive. Unknown = null + listed in missing_fields, never guessed.",
+    "examples": [
+        {
+            "call_id": "CA_demo_001",
+            "callback_phone": "+16475550123",
+            "callback_phone_verified": true,
+            "caller_phone": "+16475550123",
+            "city": "Brampton",
+            "created_at_utc": "2026-12-12T18:00:00Z",
+            "customer_name": "Harpreet S.",
+            "damage_type": "crack",
+            "email": null,
+            "email_verified": false,
+            "glass_position": "windshield",
+            "intent": "quotation",
+            "is_demo": true,
+            "language": "pa",
+            "missing_fields": [
+                "email",
+                "vin"
+            ],
+            "mobile_service": true,
+            "nearest_intersection": "Queen St & Dixie Rd",
+            "paying": "insurance",
+            "price_promised_by_ai": false,
+            "service_needed": "Windshield Replacement",
+            "source": "voice_ai_daytime_overflow",
+            "status": "NEW",
+            "summary_two_lines_plain": "Windshield cracked by a stone on the highway. Wants tomorrow morning at office in Brampton. Insurance.",
+            "urgency_class": "normal",
+            "vehicle_make": "Honda",
+            "vehicle_model": "CR-V",
+            "vehicle_year": 2021,
+            "vin": null,
+            "vin_status": "not_given"
+        }
+    ],
+    "properties": {
+        "call_ended_at_utc": {
+            "format": "date-time",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "call_id": {
+            "description": "Provider call ID (e.g. Twilio CallSid). Unique, idempotency key.",
+            "type": "string"
+        },
+        "call_outcome": {
+            "enum": [
+                "INITIATED",
+                "RINGING_HUMAN",
+                "HUMAN_ANSWERED",
+                "AI_ANSWERED",
+                "TRANSFERRED",
+                "COMPLETED",
+                "DISCONNECTED",
+                "FAILED",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "call_started_at_utc": {
+            "format": "date-time",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "callback_phone": {
+            "description": "Number team should call back; defaults to caller_phone after confirmation.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "callback_phone_verified": {
+            "default": false,
+            "description": "True only after digit read-back + caller yes.",
+            "type": "boolean"
+        },
+        "caller_phone": {
+            "description": "Caller ID number, E.164 where possible.",
+            "type": "string"
+        },
+        "city": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "created_at_utc": {
+            "format": "date-time",
+            "type": "string"
+        },
+        "customer_name": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "customer_name_verified": {
+            "default": false,
+            "type": "boolean"
+        },
+        "damage_detail_plain": {
+            "description": "e.g. 'long crack, driver side, longer than a credit card, spreading'.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "damage_type": {
+            "enum": [
+                "chip",
+                "crack",
+                "fully_broken_shattered",
+                "scratch_other",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "email": {
+            "format": "email",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "email_verified": {
+            "default": false,
+            "description": "True only after spelling read-back + caller yes.",
+            "type": "boolean"
+        },
+        "emergency_911_instruction_given": {
+            "default": false,
+            "type": "boolean"
+        },
+        "features": {
+            "additionalProperties": false,
+            "properties": {
+                "adas_camera_behind_mirror": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "heads_up_display": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "heated_windshield": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "rain_sensor": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                }
+            },
+            "type": "object"
+        },
+        "glass_position": {
+            "enum": [
+                "windshield",
+                "back_glass",
+                "driver_door",
+                "passenger_door",
+                "rear_side",
+                "quarter",
+                "sunroof",
+                "side_mirror",
+                "other",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "human_escape_requested": {
+            "default": false,
+            "type": "boolean"
+        },
+        "human_ring_seconds_measured": {
+            "description": "Measured, not configured. Null if not measured.",
+            "type": [
+                "number",
+                "null"
+            ]
+        },
+        "insurance_claim_already_made": {
+            "type": [
+                "boolean",
+                "null"
+            ]
+        },
+        "insurance_company": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "insurance_reference_offered": {
+            "description": "Only if caller offered it. Never demand full policy details.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "intent": {
+            "enum": [
+                "quotation",
+                "booking_request",
+                "insurance",
+                "job_status",
+                "complaint_warranty",
+                "urgent_help",
+                "spam_or_wrong_number",
+                "job_seeker_or_supplier",
+                "other"
+            ],
+            "type": "string"
+        },
+        "is_demo": {
+            "default": false,
+            "description": "Demo data must be labelled demo.",
+            "type": "boolean"
+        },
+        "job_place_detail": {
+            "description": "home / workplace / shop / parking note, plain words.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "language": {
+            "description": "Language the conversation actually happened in (auto-detected).",
+            "enum": [
+                "en-CA",
+                "pa",
+                "hi",
+                "mixed",
+                "other"
+            ],
+            "type": "string"
+        },
+        "language_preference_callback": {
+            "description": "If caller needs another language for callback.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "missing_fields": {
+            "default": [],
+            "items": {
+                "type": "string"
+            },
+            "type": "array"
+        },
+        "mobile_service": {
+            "description": "Form field Mobile Services Yes/No. True = come to customer.",
+            "type": [
+                "boolean",
+                "null"
+            ]
+        },
+        "nearest_intersection": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "ok_to_message": {
+            "description": "Consent to text/email quotation. Null = not asked.",
+            "type": [
+                "boolean",
+                "null"
+            ]
+        },
+        "partial_lead_saved_at_utc": {
+            "format": "date-time",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "paying": {
+            "enum": [
+                "insurance",
+                "customer_himself",
+                "not_asked",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "postal_code": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "preferred_timing_plain": {
+            "description": "Requested only, never confirmed. e.g. 'tomorrow morning'.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "price_promised_by_ai": {
+            "const": false,
+            "description": "Hard guardrail: must always be false. Any true = critical defect.",
+            "type": "boolean"
+        },
+        "recording_url": {
+            "description": "Null by default: recording OFF until approved.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "service_needed": {
+            "description": "Exact website form dropdown words.",
+            "enum": [
+                "Windshield Replacement",
+                "Windshield Repair",
+                "Windshield Chip Repair",
+                "Back Glass Replacement",
+                "Side Window",
+                "Other",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "source": {
+            "enum": [
+                "voice_ai_daytime_overflow",
+                "voice_ai_after_hours",
+                "voice_human",
+                "website_form",
+                "missed_call_fallback"
+            ],
+            "type": "string"
+        },
+        "status": {
+            "default": "NEW",
+            "enum": [
+                "NEW",
+                "CONTACTED",
+                "QUOTE_PENDING",
+                "QUOTE_SENT",
+                "APPROVED",
+                "DECLINED",
+                "CLOSED",
+                "NEEDS_REVIEW",
+                "UNREACHABLE",
+                "DUPLICATE_REVIEW",
+                "CANCELLED"
+            ],
+            "type": "string"
+        },
+        "summary_two_lines_plain": {
+            "description": "Technician card summary, plain English, max 2 lines.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "team_notified_at_utc": {
+            "description": "Parallel notification time for urgent classes; null until actually sent.",
+            "format": "date-time",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "transcript": {
+            "description": "Only if transcription approved/enabled.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "transferred_to_human": {
+            "default": false,
+            "type": "boolean"
+        },
+        "urgency_class": {
+            "description": "'Urgent' alone is not critical. Critical only for injury/danger now -> 911 instruction given.",
+            "enum": [
+                "normal",
+                "high_priority",
+                "accident_related",
+                "critical_safety"
+            ],
+            "type": "string"
+        },
+        "urgency_reason_plain": {
+            "description": "Plain words for technician card, e.g. 'car broken into'.",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "vehicle_make": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "vehicle_model": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "vehicle_trim": {
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "vehicle_year": {
+            "maximum": 2100,
+            "minimum": 1980,
+            "type": [
+                "integer",
+                "null"
+            ]
+        },
+        "vin": {
+            "description": "Optional. Never contains I, O, Q. Store only as heard; never silently auto-correct.",
+            "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
+            "type": [
+                "string",
+                "null"
+            ]
+        },
+        "vin_check_digit_valid": {
+            "description": "ISO 3779 check-digit result; null if not checked/no VIN.",
+            "type": [
+                "boolean",
+                "null"
+            ]
+        },
+        "vin_status": {
+            "default": "not_given",
+            "enum": [
+                "verified",
+                "unverified",
+                "not_given"
+            ],
+            "type": "string"
+        }
+    },
+    "required": [
+        "call_id",
+        "source",
+        "caller_phone",
+        "intent",
+        "urgency_class",
+        "language",
+        "status",
+        "created_at_utc"
+    ],
+    "title": "Famous Auto Glass \u2014 voice lead (extracted per call)",
+    "type": "object"
+}
