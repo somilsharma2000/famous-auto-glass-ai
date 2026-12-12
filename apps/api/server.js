@@ -4,8 +4,13 @@
  * Storage: node:sqlite (Node >=22). Mirrors database/schema.sql tables.
  * LOCAL ONLY: not hosted, no real customer data, no telephony wired yet.
  *
- * Auth: Bearer token from env API_TOKEN. If API_TOKEN is unset the server
- * refuses to start in production mode; tests inject a token explicitly.
+ * Auth: Bearer tokens map to {tenant_id, role, user_id} (P0 audit fix).
+ * Env API_TOKENS_JSON='[{"token":"...","tenant_id":"...","role":"owner|technician|ai","user_id":"..."}]'
+ * Legacy API_TOKEN = owner of tenant 'famous-auto-glass'. No token = refuse start.
+ * Every query is tenant-filtered; cross-tenant lead access returns 404.
+ * POST /calls is ONE atomic transaction (customer+vehicle+call+lead+
+ * notification+outbox+webhook_event+audit): crash mid-way = nothing saved,
+ * webhook retry then creates the lead exactly once.
  * AI price guardrail: price_promised_by_ai must be false, enforced here + DB CHECK.
  */
 const http = require('node:http');
@@ -73,6 +78,25 @@ function openDb(path) {
       lead_id TEXT, channel TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0,
       last_error TEXT, created_at TEXT NOT NULL, sent_at TEXT);
+    CREATE TABLE IF NOT EXISTS webhook_events (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'telephony', provider_event_id TEXT NOT NULL,
+      event_type TEXT NOT NULL, payload_hash TEXT, status TEXT NOT NULL DEFAULT 'PROCESSED',
+      created_at TEXT NOT NULL, UNIQUE(tenant_id, provider, provider_event_id, event_type));
+    CREATE TABLE IF NOT EXISTS outbox (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, lead_id TEXT,
+      kind TEXT NOT NULL, channel TEXT NOT NULL, payload TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT, created_at TEXT NOT NULL, sent_at TEXT,
+      UNIQUE(tenant_id, lead_id, kind, channel));
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, role TEXT NOT NULL
+        CHECK (role IN ('owner','technician','ai')), display_name TEXT,
+      created_at TEXT NOT NULL, UNIQUE(tenant_id, id));
+    CREATE TABLE IF NOT EXISTS customer_activity (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, customer_id TEXT,
+      lead_id TEXT, event TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS audit_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
@@ -85,12 +109,12 @@ function openDb(path) {
 const now = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
 
-function audit(db, actor, action, entity, entityId, detail) {
-  db.prepare('INSERT INTO audit_log (actor,action,entity,entity_id,detail,created_at) VALUES (?,?,?,?,?,?)')
-    .run(actor, action, entity, entityId || null, JSON.stringify(detail || {}), now());
+function audit(db, tenantId, actor, action, entity, entityId, detail) {
+  db.prepare('INSERT INTO audit_log (tenant_id,actor,action,entity,entity_id,detail,created_at) VALUES (?,?,?,?,?,?,?)')
+    .run(tenantId, actor, action, entity, entityId || null, JSON.stringify(detail || {}), now());
 }
 
-function leadRow(db, leadId) {
+function leadRow(db, leadId, tenantId) {
   const r = db.prepare(`SELECT leads.*, customers.name AS customer_name,
       customers.phone AS customer_phone, customers.email AS customer_email,
       vehicles.year AS vehicle_year, vehicles.make AS vehicle_make,
@@ -99,7 +123,7 @@ function leadRow(db, leadId) {
     FROM leads
     LEFT JOIN customers ON customers.id = leads.customer_id
     LEFT JOIN vehicles ON vehicles.id = leads.vehicle_id
-    WHERE leads.id=?`).get(leadId);
+    WHERE leads.id=? AND leads.tenant_id=?`).get(leadId, tenantId);
   if (!r) return null;
   return { ...r, mobile_service: r.mobile_service === null ? null : !!r.mobile_service,
     price_promised_by_ai: !!r.price_promised_by_ai, is_demo: !!r.is_demo,
@@ -107,9 +131,16 @@ function leadRow(db, leadId) {
     vehicle_features: JSON.parse(r.vehicle_features || '{}') };
 }
 
-function createServer({ dbPath, token } = {}) {
+function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) {
   const db = openDb(dbPath);
-  const apiToken = token || process.env.API_TOKEN || '';
+  let tokenList = tokens || null;
+  if (!tokenList && process.env.API_TOKENS_JSON) {
+    try { tokenList = JSON.parse(process.env.API_TOKENS_JSON); } catch { tokenList = []; }
+  }
+  if (!tokenList) {
+    const t = token || process.env.API_TOKEN || '';
+    tokenList = t ? [{ token: t, tenant_id: 'famous-auto-glass', role: 'owner', user_id: 'owner-local' }] : [];
+  }
 
   function send(res, code, obj) {
     const body = JSON.stringify(obj);
@@ -130,12 +161,17 @@ function createServer({ dbPath, token } = {}) {
       req.on('error', reject);
     });
   }
-  function authed(req) {
-    if (!apiToken) return false; // no token configured = nothing is authorized
+  function authOf(req) {
     const h = req.headers.authorization || '';
     const given = h.startsWith('Bearer ') ? h.slice(7) : '';
-    return given.length === apiToken.length &&
-      crypto.timingSafeEqual(Buffer.from(given), Buffer.from(apiToken));
+    if (!given) return null;
+    for (const e of tokenList) {
+      if (given.length === e.token.length &&
+        crypto.timingSafeEqual(Buffer.from(given), Buffer.from(e.token))) {
+        return { tenant_id: e.tenant_id, role: e.role, user_id: e.user_id };
+      }
+    }
+    return null;
   }
 
   const server = http.createServer(async (req, res) => {
@@ -151,10 +187,15 @@ function createServer({ dbPath, token } = {}) {
       if (path === '/health' && req.method === 'GET') {
         return send(res, 200, { ok: true, service: 'famous-auto-glass-api', mode: 'local' });
       }
-      if (!authed(req)) return send(res, 401, { error: 'unauthorized' });
+      const auth = authOf(req);
+      if (!auth) return send(res, 401, { error: 'unauthorized' });
 
-      // POST /calls — create call + lead, idempotent by provider_call_id
+      // POST /calls — atomic transaction, idempotent by provider_call_id.
+      // Roles: ai/owner may create; technician may not fabricate calls.
       if (path === '/calls' && req.method === 'POST') {
+        if (!['ai', 'owner'].includes(auth.role)) {
+          return send(res, 403, { error: 'role cannot create calls' });
+        }
         const b = await readBody(req);
         if (!b.provider_call_id || !b.caller_phone) {
           return send(res, 400, { error: 'provider_call_id and caller_phone required' });
@@ -165,102 +206,147 @@ function createServer({ dbPath, token } = {}) {
         if (b.urgency_class && !URGENCY.includes(b.urgency_class)) {
           return send(res, 400, { error: 'invalid urgency_class' });
         }
-        const existing = db.prepare('SELECT * FROM calls WHERE provider_call_id=?')
-          .get(b.provider_call_id);
-        if (existing) {
-          const lead = db.prepare('SELECT id FROM leads WHERE call_id=?').get(existing.id);
-          return send(res, 200, { duplicate: true, call_id: existing.id,
-            lead: lead ? leadRow(db, lead.id) : null });
-        }
+        const T = auth.tenant_id;
         const t = now();
-        // customer upsert by phone
-        let cust = db.prepare('SELECT * FROM customers WHERE phone=?').get(b.caller_phone);
-        if (!cust) {
-          cust = { id: id() };
-          db.prepare('INSERT INTO customers (id,name,phone,email,city,created_at) VALUES (?,?,?,?,?,?)')
-            .run(cust.id, b.customer_name || null, b.caller_phone, b.email || null, b.city || null, t);
+        let result;
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          // webhook ledger: same provider event again = dedupe, no double work
+          const seen = db.prepare(`SELECT id FROM webhook_events
+            WHERE tenant_id=? AND provider=? AND provider_event_id=? AND event_type='call_completed'`)
+            .get(T, b.provider || 'telephony', b.provider_call_id);
+          const existing = db.prepare(
+            'SELECT * FROM calls WHERE tenant_id=? AND provider_call_id=?')
+            .get(T, b.provider_call_id);
+          if (existing) {
+            const lead = db.prepare('SELECT id FROM leads WHERE tenant_id=? AND call_id=?')
+              .get(T, existing.id);
+            if (lead) {
+              db.exec('COMMIT');
+              return send(res, 200, { duplicate: true, call_id: existing.id,
+                lead: leadRow(db, lead.id, T) });
+            }
+            // Recovery: call exists but lead missing (pre-transaction crash
+            // legacy) — fall through and create the lead for THIS call,
+            // never report duplicate-without-lead (P0 data-loss fix).
+          }
+          let cust = db.prepare('SELECT * FROM customers WHERE tenant_id=? AND phone=?')
+            .get(T, b.caller_phone);
+          if (!cust) {
+            cust = { id: id() };
+            db.prepare('INSERT INTO customers (id,tenant_id,name,phone,email,city,created_at) VALUES (?,?,?,?,?,?,?)')
+              .run(cust.id, T, b.customer_name || null, b.caller_phone, b.email || null, b.city || null, t);
+          }
+          let vehicleId = null;
+          if (b.vehicle_year || b.vehicle_make || b.vehicle_model || b.vin) {
+            vehicleId = id();
+            db.prepare(`INSERT INTO vehicles (id,tenant_id,customer_id,year,make,model,trim,vin,vin_status,features,created_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(vehicleId, T, cust.id, b.vehicle_year || null,
+              b.vehicle_make || null, b.vehicle_model || null, b.vehicle_trim || null,
+              b.vin || null, b.vin_status || 'not_given',
+              JSON.stringify(b.features || {}), t);
+          }
+          const callId = existing ? existing.id : id();
+          if (!existing) {
+            db.prepare(`INSERT INTO calls (id,tenant_id,provider_call_id,caller_phone,source,outcome,language,started_at,ended_at,created_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?)`).run(callId, T, b.provider_call_id, b.caller_phone,
+              b.source || 'voice_ai_after_hours', b.call_outcome || null,
+              b.language || 'en-CA', b.call_started_at_utc || null, b.call_ended_at_utc || null, t);
+            if (_testFailAfterCallInsert) throw new Error('simulated_crash_after_call_insert');
+          }
+          const leadId = id();
+          db.prepare(`INSERT INTO leads (id,tenant_id,call_id,customer_id,vehicle_id,status,intent,service_needed,
+            glass_position,damage_type,city,nearest_intersection,mobile_service,paying,urgency_class,
+            summary_two_lines,missing_fields,price_promised_by_ai,is_demo,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(leadId, T, callId, cust.id, vehicleId,
+            'NEW', b.intent || 'quotation', b.service_needed || null, b.glass_position || null,
+            b.damage_type || null, b.city || null, b.nearest_intersection || null,
+            b.mobile_service === undefined || b.mobile_service === null ? null : (b.mobile_service ? 1 : 0),
+            b.paying || null, b.urgency_class || 'normal', b.summary_two_lines_plain || null,
+            JSON.stringify(b.missing_fields || []), 0, b.is_demo ? 1 : 0, t, t);
+          db.prepare(`INSERT INTO notifications (id,tenant_id,lead_id,channel,status,created_at)
+            VALUES (?,?,?,?,'PENDING',?)`).run(id(), T, leadId, 'dashboard', t);
+          db.prepare(`INSERT INTO outbox (id,tenant_id,lead_id,kind,channel,payload,status,created_at)
+            VALUES (?,?,?,'lead_alert','dashboard',?,'PENDING',?)
+            ON CONFLICT(tenant_id,lead_id,kind,channel) DO NOTHING`)
+            .run(id(), T, leadId, JSON.stringify({ urgency: b.urgency_class || 'normal' }), t);
+          if (!seen) {
+            db.prepare(`INSERT INTO webhook_events (id,tenant_id,provider,provider_event_id,event_type,payload_hash,status,created_at)
+              VALUES (?,?,?,?,'call_completed',?,'PROCESSED',?)`)
+              .run(id(), T, b.provider || 'telephony', b.provider_call_id,
+                crypto.createHash('sha256').update(JSON.stringify(b)).digest('hex'), t);
+          }
+          db.prepare(`INSERT INTO customer_activity (id,tenant_id,customer_id,lead_id,event,detail,created_at)
+            VALUES (?,?,?,?, 'lead_created', ?, ?)`)
+            .run(id(), T, cust.id, leadId, JSON.stringify({ urgency: b.urgency_class || 'normal' }), t);
+          audit(db, T, auth.user_id, 'lead_created', 'lead', leadId, { urgency: b.urgency_class || 'normal' });
+          result = { callId, leadId, recovered: !!existing };
+          db.exec('COMMIT');
+        } catch (e) {
+          try { db.exec('ROLLBACK'); } catch {}
+          throw e; // nothing partial survives; provider retry is safe
         }
-        let vehicleId = null;
-        if (b.vehicle_year || b.vehicle_make || b.vehicle_model || b.vin) {
-          vehicleId = id();
-          db.prepare(`INSERT INTO vehicles (id,customer_id,year,make,model,trim,vin,vin_status,features,created_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?)`).run(vehicleId, cust.id, b.vehicle_year || null,
-            b.vehicle_make || null, b.vehicle_model || null, b.vehicle_trim || null,
-            b.vin || null, b.vin_status || 'not_given',
-            JSON.stringify(b.features || {}), t);
-        }
-        const callId = id();
-        db.prepare(`INSERT INTO calls (id,provider_call_id,caller_phone,source,outcome,language,started_at,ended_at,created_at)
-          VALUES (?,?,?,?,?,?,?,?,?)`).run(callId, b.provider_call_id, b.caller_phone,
-          b.source || 'voice_ai_after_hours', b.call_outcome || null,
-          b.language || 'en-CA', b.call_started_at_utc || null, b.call_ended_at_utc || null, t);
-        const leadId = id();
-        db.prepare(`INSERT INTO leads (id,call_id,customer_id,vehicle_id,status,intent,service_needed,
-          glass_position,damage_type,city,nearest_intersection,mobile_service,paying,urgency_class,
-          summary_two_lines,missing_fields,price_promised_by_ai,is_demo,created_at,updated_at)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(leadId, callId, cust.id, vehicleId,
-          'NEW', b.intent || 'quotation', b.service_needed || null, b.glass_position || null,
-          b.damage_type || null, b.city || null, b.nearest_intersection || null,
-          b.mobile_service === undefined || b.mobile_service === null ? null : (b.mobile_service ? 1 : 0),
-          b.paying || null, b.urgency_class || 'normal', b.summary_two_lines_plain || null,
-          JSON.stringify(b.missing_fields || []), 0, b.is_demo ? 1 : 0, t, t);
-        db.prepare(`INSERT INTO notifications (id,lead_id,channel,status,created_at)
-          VALUES (?,?,?,'PENDING',?)`).run(id(), leadId, 'dashboard', t);
-        audit(db, 'ai', 'lead_created', 'lead', leadId, { urgency: b.urgency_class || 'normal' });
-        return send(res, 201, { duplicate: false, call_id: callId, lead: leadRow(db, leadId) });
+        return send(res, 201, { duplicate: false, recovered: result.recovered,
+          call_id: result.callId, lead: leadRow(db, result.leadId, T) });
       }
 
       // GET /leads?status=NEW
       if (path === '/leads' && req.method === 'GET') {
+        if (!['owner', 'technician'].includes(auth.role)) {
+          return send(res, 403, { error: 'role cannot list leads' });
+        }
         const status = url.searchParams.get('status');
         const rows = status
-          ? db.prepare('SELECT id FROM leads WHERE status=? ORDER BY created_at DESC').all(status)
-          : db.prepare('SELECT id FROM leads ORDER BY created_at DESC').all();
-        return send(res, 200, { leads: rows.map((r) => leadRow(db, r.id)) });
+          ? db.prepare('SELECT id FROM leads WHERE tenant_id=? AND status=? ORDER BY created_at DESC').all(auth.tenant_id, status)
+          : db.prepare('SELECT id FROM leads WHERE tenant_id=? ORDER BY created_at DESC').all(auth.tenant_id);
+        return send(res, 200, { leads: rows.map((r) => leadRow(db, r.id, auth.tenant_id)) });
       }
 
       const mStatus = path.match(/^\/leads\/([^/]+)\/status$/);
       if (mStatus && req.method === 'PATCH') {
         const b = await readBody(req);
-        const lead = leadRow(db, mStatus[1]);
+        const lead = leadRow(db, mStatus[1], auth.tenant_id);
         if (!lead) return send(res, 404, { error: 'lead not found' });
         const allowed = LEAD_TRANSITIONS[lead.status] || [];
         if (!allowed.includes(b.status)) {
           return send(res, 409, { error: `invalid transition ${lead.status} -> ${b.status}`,
             allowed });
         }
-        db.prepare('UPDATE leads SET status=?, updated_at=? WHERE id=?')
-          .run(b.status, now(), lead.id);
-        audit(db, b.actor || 'technician', 'lead_status', 'lead', lead.id,
+        db.prepare('UPDATE leads SET status=?, updated_at=? WHERE id=? AND tenant_id=?')
+          .run(b.status, now(), lead.id, auth.tenant_id);
+        audit(db, auth.tenant_id, auth.user_id, 'lead_status', 'lead', lead.id,
           { from: lead.status, to: b.status });
-        return send(res, 200, { lead: leadRow(db, lead.id) });
+        return send(res, 200, { lead: leadRow(db, lead.id, auth.tenant_id) });
       }
 
       const mQuote = path.match(/^\/leads\/([^/]+)\/quote$/);
       if (mQuote && req.method === 'POST') {
         const b = await readBody(req);
-        const lead = leadRow(db, mQuote[1]);
+        const lead = leadRow(db, mQuote[1], auth.tenant_id);
         if (!lead) return send(res, 404, { error: 'lead not found' });
         // Technician types only the price; AI price promise is impossible here.
         const price = Number(b.price_cad);
         if (!Number.isFinite(price) || price <= 0 || price > 100000) {
           return send(res, 400, { error: 'price_cad must be a positive amount' });
         }
-        if (!b.approved_by) {
-          return send(res, 400, { error: 'approved_by (technician) required before sending' });
-        }
+        // approved_by comes from authenticated identity, NEVER body text
+        // (P0 audit: body approved_by could be spoofed). Body value ignored.
         if (!['CONTACTED', 'QUOTE_PENDING'].includes(lead.status)) {
           return send(res, 409, { error: `cannot quote from status ${lead.status}` });
         }
         const quoteId = id();
-        db.prepare(`INSERT INTO quotes (id,lead_id,price_cents,currency,tax_note,sent_via,approved_by,created_at)
-          VALUES (?,?,?,?,?,?,?,?)`).run(quoteId, lead.id, Math.round(price * 100),
-          'CAD', b.tax_note || null, b.sent_via || null, b.approved_by, now());
-        db.prepare("UPDATE leads SET status='QUOTE_SENT', updated_at=? WHERE id=?")
-          .run(now(), lead.id);
-        audit(db, 'technician', 'quote_sent', 'quote', quoteId, { lead_id: lead.id });
-        return send(res, 201, { quote_id: quoteId, price_cad: price,
-          lead: leadRow(db, lead.id) });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          db.prepare(`INSERT INTO quotes (id,tenant_id,lead_id,price_cents,currency,tax_note,sent_via,approved_by,created_at)
+            VALUES (?,?,?,?,?,?,?,?,?)`).run(quoteId, auth.tenant_id, lead.id, Math.round(price * 100),
+            'CAD', b.tax_note || null, b.sent_via || null, auth.user_id, now());
+          db.prepare("UPDATE leads SET status='QUOTE_SENT', updated_at=? WHERE id=? AND tenant_id=?")
+            .run(now(), lead.id, auth.tenant_id);
+          audit(db, auth.tenant_id, auth.user_id, 'quote_sent', 'quote', quoteId, { lead_id: lead.id });
+          db.exec('COMMIT');
+        } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+        return send(res, 201, { quote_id: quoteId, price_cad: price, approved_by: auth.user_id,
+          lead: leadRow(db, lead.id, auth.tenant_id) });
       }
 
       return send(res, 404, { error: 'not found' });
@@ -274,8 +360,8 @@ function createServer({ dbPath, token } = {}) {
 }
 
 if (require.main === module) {
-  if (!process.env.API_TOKEN) {
-    console.error('API_TOKEN env required — refusing to start without auth.');
+  if (!process.env.API_TOKEN && !process.env.API_TOKENS_JSON) {
+    console.error('API_TOKEN or API_TOKENS_JSON env required — refusing to start without auth.');
     process.exit(1);
   }
   const port = Number(process.env.PORT || 8787);
