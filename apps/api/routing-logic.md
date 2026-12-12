@@ -47,7 +47,7 @@ and deliver out of order.
 
 Twilio `<Dial timeout="N">` adds roughly a 5-second buffer, so
 `timeout="10"` can ring ~15 seconds before no-answer fires. The code
-therefore defaults to `timeout="5"` (rings ~10s) via `HUMAN_RING_SECONDS`.
+therefore defaults to `timeout="5"` (rings ~10s) via `DIAL_TIMEOUT_SECONDS`.
 Configured timeout ≠ exact result: mobile paging and carrier behaviour
 add variance. Tune on the test number with a stopwatch, then on the real
 shop phone. Founder accepted AI greeting at 11–15s, so this is workable,
@@ -87,7 +87,7 @@ consent, retention), in which case the approved notice is passed as
 | `SHOP_PHONE_NUMBER` | E.164 phone that rings first |
 | `AI_SIP_URI` | SIP URI of the chosen voice platform (ElevenLabs Agents primary candidate / Vapi fallback; verify Punjabi day 1) |
 | `PUBLIC_BASE_URL` | Public https base of this server |
-| `HUMAN_RING_SECONDS` | Dial timeout, default 5 (see trap above) |
+| `DIAL_TIMEOUT_SECONDS` | Dial timeout, default 5 (see trap above) |
 | `TWILIO_AUTH_TOKEN` | For Twilio signature verification middleware (required in production) |
 
 ## What still needs a live account to prove
