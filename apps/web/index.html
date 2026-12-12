@@ -626,7 +626,7 @@ function sendQuote() {
     var send = function() {
       return apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote",
         { method: "POST", body: JSON.stringify({ price_cad: Number(price),
-          approved_by: "technician", sent_via: "whatsapp" }) });
+          sent_via: "whatsapp" }) });
     };
     var step = (r.apiStatus === "NEW")
       ? apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
