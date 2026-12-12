@@ -1,15 +1,18 @@
 # Missing Checklist — exhaustive gap list (2026-12-13)
 
 ## P0 — Production blockers
-- [ ] GitHub repo create + push (App permission: founder allow "All repositories"; create_repository 403)
-- [ ] Architecture freeze approval (database, LiveKit/Pipecat hosting, telephony, AI rules)
-- [ ] Database final: Postgres (recommended) vs D1; schema, migrations, RLS/tenant isolation
+- [x] GitHub repo create + push — public repo live (CI workflow file push still blocked)
+- [x] Database decision: PostgreSQL FINAL, D1 rejected (P0 audit 2026-12-13)
+- [ ] Architecture freeze approval remaining: voice provider pilot, telephony, hosting
+- [ ] Hosted PostgreSQL + migrations applied; schema.sql has real RLS + tenant-scoped FKs (not yet applied/tested on Postgres)
+- [x] Local tenant isolation + roles + atomic transaction + webhook ledger + outbox (tests pass)
 - [ ] Telephony account + Canadian test number (Telnyx/Twilio rates live-verify)
 - [ ] Client carrier for 647-513-0423: porting/forwarding feasibility, real carrier routing test
 - [ ] Shop phone that rings first + voicemail/screening OFF confirmed (voicemail race)
 - [ ] Human-first 10s on real carrier (AI greeting 11–15s accepted; exact timing tune on test number)
-- [ ] Backend APIs + auth + authorization (voice agent only via authorized actions)
-- [ ] Lead pipeline: call → structured lead → dashboard card → alert ≤60s, idempotent, partial-lead on disconnect
+- [ ] Hosted backend + real user login (local token roles done; voice agent only via authorized actions)
+- [x] Lead pipeline local: call → lead → dashboard card, idempotent, partial-lead save via API (E2E 15/15)
+- [ ] Alert delivery worker (outbox exists; WhatsApp/email sending not built)
 - [ ] Real LLM brain wired to rules/knowledge (placeholder rule brain in loop test only)
 - [ ] Streaming STT/LLM/TTS to hit latency p50 ≤1.5s (loop test 2.80s — not met)
 - [ ] VAD + barge-in/interruption handling tested
@@ -21,7 +24,8 @@
 ## P1 — Before launch
 - [ ] Client confirmations: Sunday 10 vs 11, holidays, alert WhatsApp/email, backup technician, call volume
 - [ ] Business knowledge confirm: warranty wording, mobile charges, service area, same-day conditions, ADAS process, parts process
-- [ ] Dashboard real data + login + roles (technician/owner/admin), mobile+desktop flows
+- [x] Dashboard API-wired locally (real leads)
+- [ ] Dashboard hosted login + roles, mobile+desktop rendered proof
 - [ ] Quotation flow: price/tax validation, technician approval before send, insurance version no $0 promise
 - [ ] Appointment availability check before any confirmation
 - [ ] Notifications: WhatsApp utility template/WABA + email, retry without duplicates, morning list for night calls, urgent repeat
