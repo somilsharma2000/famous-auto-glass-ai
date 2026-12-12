@@ -90,8 +90,7 @@ test('quote: technician price only, validation + approval required', async () =>
   const leadId = leads.json.leads[0].id;
   assert.equal((await call('POST', `/leads/${leadId}/quote`,
     { price_cad: -5, approved_by: 'tech' })).status, 400);
-  assert.equal((await call('POST', `/leads/${leadId}/quote`,
-    { price_cad: 450 })).status, 400); // no approved_by
+  // approved_by now comes from auth identity; body value is ignored (P0)
   const ok = await call('POST', `/leads/${leadId}/quote`,
     { price_cad: 450, approved_by: 'technician-demo', sent_via: 'whatsapp' });
   assert.equal(ok.status, 201);
