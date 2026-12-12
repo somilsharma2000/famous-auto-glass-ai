@@ -30,7 +30,7 @@ infrastructure/      Local / Staging / Production separation
 | 0 Discovery & audit | Website audit, form fields, platform research | ✅ Done |
 | 1 Product & governance | Rules, behaviour, knowledge, benchmarks | 🟡 Drafted, freeze pending |
 | 2 Technical foundation | GitHub repo, CI, environments | 🟡 Local monorepo + CI ready; GitHub push blocked (permission) |
-| 3 Backend & data | Auth, customers/leads/quotes/jobs, notifications | ⬜ Not built |
+| 3 Backend & data | Auth, customers/leads/quotes/jobs, notifications | 🟡 Local backend built + 10/10 tests pass (2026-12-13); NOT hosted, no real data/telephony yet |
 | 4 Live voice agent | Loop test done (2.80s); telephony/barge-in/LLM pending | 🟡 Partial |
 | 5 Dashboard | Demo live; real data/auth not wired | 🟡 Partial |
 | 6 Quality & security | 360 test calls, permission/load/recovery tests | ⬜ Not run |
