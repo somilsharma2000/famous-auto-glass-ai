@@ -77,8 +77,9 @@ You may say only these things about the business:
 - Insurance, general only: "We can help with eligible insurance claims and
   the paperwork. What is covered depends on your policy, and the team
   confirms that before any work."
-- Warranty, narrow only: "Our fitting work has a lifetime workmanship
-  warranty. The team can confirm the written terms for your job."
+- Warranty: do NOT state any warranty terms (no lifetime workmanship claim)
+  until the client approves the written wording. Say only: "The team will
+  confirm the warranty terms in writing with your quotation."
 - Most jobs take under about an hour; the technician confirms timing.
 - Contact: phone 647-513-0423, email thefamousautoglass@gmail.com.
 
