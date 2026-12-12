@@ -1,5 +1,18 @@
 # Famous Auto Glass — Requirements + Open-Source / Hybrid Architecture Decision Report
 
+> **CORRECTION HEADER (P0 audit sync, 2026-12-13) — read first, body below is
+> historical research and contains superseded statements:**
+> - **PostgreSQL is FINAL authoritative database. D1 recommendation REJECTED**
+>   (multi-tenant SaaS, RLS, relations/reporting). No second primary DB.
+> - GitHub repo EXISTS and is public: https://github.com/somilsharma2000/famous-auto-glass-ai
+>   (body says "not created" — outdated).
+> - Backend EXISTS locally: atomic transaction, webhook ledger, outbox,
+>   tenant isolation, roles. Tests: backend 10/10, P0 audit 6/6, E2E 15/15,
+>   routing 7/7 (incl. 9/9 timing), voice guards 8/8. NOT hosted.
+> - Dashboard API-wired locally; LiveKit agent skeleton built (not live).
+> - **US$34–55/mo estimate assumed D1 — recalc with managed Postgres.
+>   Not a fixed client price.**
+
 **Date:** 2026-12-13 · **Status: RESEARCH ONLY — no code changed, nothing deployed/purchased. Implementation needs founder approval after this report.**
 **Workload basis:** 1 shop, Toronto/GTA, 100 calls/mo, ~300 AI minutes/mo, human-first 10s (Mon–Sat 8 AM–10 PM, Sun 10 AM–4 PM Toronto), English female demo first, Punjabi/Hindi/French/Spanish auto-detect later, recording OFF by default.
 **Labels:** VERIFIED = checked in official docs/repo/pricing or live system · RECOMMENDED = judgement from evidence · ASSUMPTION = stated guess, test will confirm · BLOCKED = waiting on founder/client/provider.
