@@ -128,7 +128,7 @@
       <div class="status-line">Shop phone rings first. AI picks up if nobody answers.</div>
       <div class="counts" id="countsLine"></div>
     </header>
-    <div class="demo-banner">Demo — sample customers, not real calls</div>
+    <div class="demo-banner" id="modeBanner">Demo — sample customers, not real calls</div>
     <div class="tabs">
       <button class="tab active" data-tab="new" onclick="setTab('new')">New</button>
       <button class="tab" data-tab="today" onclick="setTab('today')">Today</button>
@@ -301,6 +301,91 @@ var requests = [
   }
 ];
 
+
+/* ---- API mode: ?api=http://localhost:8787&token=XXX ----
+   No params = sample demo (unchanged). API mode = real local leads;
+   if the API is unreachable we fall back to labelled sample demo. */
+var qs = new URLSearchParams(location.search);
+var API_BASE = (qs.get("api") || "").replace(/\/$/, "");
+var API_TOKEN = qs.get("token") || "";
+var apiMode = false;
+
+function esc(x) {
+  return String(x == null ? "" : x).replace(/[&<>"']/g, function(c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function apiFetch(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ "content-type": "application/json",
+    "authorization": "Bearer " + API_TOKEN }, opts.headers || {});
+  return fetch(API_BASE + path, opts).then(function(res) {
+    return res.json().then(function(json) {
+      if (!res.ok) throw new Error(json.error || ("HTTP " + res.status));
+      return json;
+    });
+  });
+}
+var STATUS_FROM_API = { NEW: "New", CONTACTED: "Called back", QUOTE_PENDING: "Called back",
+  QUOTE_SENT: "Quotation sent", APPROVED: "Job booked", DECLINED: "Done",
+  CLOSED: "Done", CANCELLED: "Done", NEEDS_REVIEW: "New", UNREACHABLE: "Called back" };
+var STATUS_TO_API = { "Called back": "CONTACTED", "Job booked": "APPROVED", "Done": "CLOSED" };
+
+function mapLead(l) {
+  var f = l.vehicle_features || {};
+  var feat = function(v) { return v === true ? "Yes" : v === false ? "No" : "Not told"; };
+  var created = new Date(l.created_at);
+  var today = created.toDateString() === new Date().toDateString();
+  var car = [l.vehicle_year, l.vehicle_make, l.vehicle_model].filter(Boolean).join(" ") || "Car not told";
+  var glass = [l.service_needed, l.glass_position].filter(Boolean).join(" — ") || "Glass service";
+  var urgent = l.urgency_class === "accident_related" ? "accident related"
+    : l.urgency_class === "critical_safety" ? "safety — call now"
+    : l.urgency_class === "high_priority" ? "needed today" : "";
+  return {
+    id: l.id, apiStatus: l.status, urgent: urgent, night: false, today: today,
+    time: today ? created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
+                : created.toLocaleDateString(),
+    name: esc(l.customer_name || "Name not told"), car: esc(car), glass: esc(glass),
+    city: esc(l.city || "City not told"), intersection: esc(l.nearest_intersection || ""),
+    place: l.mobile_service ? "Come to customer" : "Customer will come to shop",
+    money: l.paying === "insurance" ? "Insurance" : "Customer paying himself",
+    status: STATUS_FROM_API[l.status] || "New",
+    summary: esc(l.summary_two_lines || (glass + " — " + car + ", " + (l.city || ""))),
+    damage: esc(l.damage_type || "Not told"),
+    vin: esc(l.vehicle_vin || ""),
+    vinLabel: !l.vehicle_vin ? "none" : (l.vehicle_vin_status === "confirmed" ? "ok" : "check"),
+    features: { camera: feat(f.camera_adas), rain: feat(f.rain_sensor),
+                heated: feat(f.heated_glass), hud: feat(f.hud) },
+    when: "Not told", parking: "", insurer: "", claim: "",
+    phone: esc(l.customer_phone || ""), email: esc(l.customer_email || "Not given"),
+    emailLabel: "check", messageOk: "Not told",
+    callNote: "Real lead from local backend · status " + l.status + " · AI did not quote any price",
+    listen: "recording off", said: []
+  };
+}
+function loadFromApi() {
+  if (!API_BASE) { renderList(); return; }
+  apiFetch("/leads").then(function(json) {
+    apiMode = true;
+    requests = (json.leads || []).map(mapLead);
+    var b = document.getElementById("modeBanner");
+    b.textContent = "Live local data — " + requests.length + " lead(s) from backend";
+    b.style.background = "#dcf3e2"; b.style.color = "#1c6b34";
+    renderList();
+  }).catch(function(e) {
+    apiMode = false;
+    document.getElementById("modeBanner").textContent =
+      "Backend not reachable (" + e.message + ") — showing sample demo";
+    renderList();
+  });
+}
+function refreshCurrent() {
+  return apiFetch("/leads").then(function(json) {
+    requests = (json.leads || []).map(mapLead);
+    if (currentId && byId(currentId)) openDetail(currentId); else renderList();
+  });
+}
+
 var statuses = ["New", "Called back", "Quotation sent", "Job booked", "Done"];
 var currentTab = "new";
 var currentId = null;
@@ -343,7 +428,7 @@ function renderList() {
     if (r.urgent && r.status === "New") top = '<div class="urgent-line">🔴 URGENT — ' + r.urgent + '</div>';
     else if (r.night && r.status === "New") top = '<div class="night-line">Night call — call back this morning</div>';
     var where = r.city + (r.intersection ? ", near " + r.intersection : "") + " · " + r.place;
-    return '<div class="card' + (r.urgent && r.status === "New" ? " urgent" : "") + '" onclick="openDetail(' + r.id + ')">' +
+    return '<div class="card' + (r.urgent && r.status === "New" ? " urgent" : "") + '" onclick="openDetail(' + JSON.stringify(r.id) + ')">' +
       top +
       '<div class="card-top"><div class="name">' + r.name + '</div><div class="time">' + r.time + '</div></div>' +
       '<div class="car">' + r.car + ' — ' + r.glass + '</div>' +
@@ -351,8 +436,8 @@ function renderList() {
       '<div class="money">' + r.money + '</div>' +
       '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span>' +
       '<div class="card-buttons">' +
-        '<button class="btn-call" onclick="event.stopPropagation(); callCustomer(' + r.id + ')">📞 Call customer</button>' +
-        '<button class="btn-plain" onclick="event.stopPropagation(); openDetail(' + r.id + ')">See details ›</button>' +
+        '<button class="btn-call" onclick="event.stopPropagation(); callCustomer(' + JSON.stringify(r.id) + ')">📞 Call customer</button>' +
+        '<button class="btn-plain" onclick="event.stopPropagation(); openDetail(' + JSON.stringify(r.id) + ')">See details ›</button>' +
       '</div></div>';
   }).join("");
 }
@@ -437,7 +522,7 @@ function openDetail(id) {
       '<button class="listen-btn" onclick="listenDemo()">▶ Listen to the call (' + r.listen + ')</button>' +
       '<button class="said-btn" onclick="toggleSaid()">What the customer said ›</button>' +
       '<div class="said" id="saidBox">' +
-        r.said.map(function(line) { return "<p><b>" + line[0] + ":</b> " + line[1] + "</p>"; }).join("") +
+        (r.said.length ? r.said.map(function(line) { return "<p><b>" + line[0] + ":</b> " + line[1] + "</p>"; }).join("") : "<p>Transcript not saved (recording off).</p>") +
       '</div>' +
       '<div class="call-note">' + r.callNote + '</div>' +
     '</div>';
@@ -458,6 +543,16 @@ function closeDetail() {
 
 function setStatus(s) {
   var r = byId(currentId);
+  if (apiMode) {
+    if (s === "Quotation sent") { openQuote(); return; }
+    var target = STATUS_TO_API[s];
+    if (!target) { showToast("Use Send quotation for that step."); return; }
+    apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
+      { method: "PATCH", body: JSON.stringify({ status: target }) })
+      .then(function() { showToast("Saved: " + s); return refreshCurrent(); })
+      .catch(function(e) { showToast("Not saved: " + e.message); });
+    return;
+  }
   r.status = s;
   openDetail(currentId);
   showToast("Marked as: " + s);
@@ -465,13 +560,23 @@ function setStatus(s) {
 
 function callCustomer(id) {
   var r = byId(id);
+  if (apiMode) {
+    if (r.apiStatus === "NEW") {
+      apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
+        { method: "PATCH", body: JSON.stringify({ status: "CONTACTED" }) })
+        .then(function() { return refreshCurrent(); })
+        .catch(function(e) { showToast("Status not saved: " + e.message); });
+    }
+    if (r.phone) window.location.href = "tel:" + r.phone.replace(/[^+0-9]/g, "");
+    return;
+  }
   if (r.status === "New") r.status = "Called back";
   showToast("Demo: calling " + r.name + " on " + r.phone + " …");
   if (currentId === id) openDetail(id); else renderList();
 }
 
 function listenDemo() {
-  showToast("Demo: in the real system, the call recording plays here.");
+  showToast(apiMode ? "Recording is off — no call audio saved." : "Demo: in the real system, the call recording plays here.");
 }
 
 function toggleSaid() {
@@ -481,9 +586,10 @@ function toggleSaid() {
 function openQuote() {
   var r = byId(currentId);
   var insurance = r.money === "Insurance";
-  document.getElementById("priceRow").style.display = insurance ? "none" : "flex";
+  document.getElementById("priceRow").style.display = (insurance && !apiMode) ? "none" : "flex";
   document.getElementById("quoteHint").textContent = insurance
-    ? "Insurance customer — message has no price. Just send it."
+    ? (apiMode ? "Insurance customer — message has no price. Type price only for the record."
+               : "Insurance customer — message has no price. Just send it.")
     : "Message is ready. Just type the price.";
   document.getElementById("priceInput").value = "";
   renderQuoteMsg();
@@ -514,6 +620,25 @@ function closeQuote() {
 
 function sendQuote() {
   var r = byId(currentId);
+  if (apiMode) {
+    var price = document.getElementById("priceInput").value;
+    if (!price) { showToast("Type the price first."); return; }
+    var send = function() {
+      return apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote",
+        { method: "POST", body: JSON.stringify({ price_cad: Number(price),
+          approved_by: "technician", sent_via: "whatsapp" }) });
+    };
+    var step = (r.apiStatus === "NEW")
+      ? apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
+          { method: "PATCH", body: JSON.stringify({ status: "CONTACTED" }) }).then(send)
+      : send();
+    step.then(function() {
+        closeQuote(); showToast("Quotation saved for " + r.name + ". Send the WhatsApp message above.");
+        return refreshCurrent();
+      })
+      .catch(function(e) { showToast("Quotation not saved: " + e.message); });
+    return;
+  }
   if (r.money !== "Insurance" && !document.getElementById("priceInput").value) {
     showToast("Type the price first.");
     return;
@@ -533,7 +658,7 @@ function showToast(text) {
   toastTimer = setTimeout(function() { t.classList.remove("show"); }, 3200);
 }
 
-renderList();
+loadFromApi();
 </script>
 </body>
 </html>
