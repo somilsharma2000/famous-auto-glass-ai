@@ -3,3 +3,9 @@ One authoritative database only. Recommendation: PostgreSQL (Supabase managed op
 Records kept separate: calls, customers, vehicles, leads, quotes, jobs, technicians, notifications, audit logs, usage/cost.
 Requirements: migrations versioned, idempotent webhooks, duplicate/out-of-order protection, state-machine validation, backups + restore test, data export/deletion, PII-safe logs.
 Schema NOT created yet — architecture freeze first.
+
+## Phase 3 update (2026-12-13)
+- `schema.sql` written: Postgres DDL for tenants/customers/vehicles/calls/leads/
+  quotes/jobs/notifications/audit_log, tenant_id everywhere, RLS policy template,
+  `price_promised_by_ai` CHECK = false, unique (tenant_id, provider_call_id).
+- Design only — NOT applied to any hosted database. Local API mirrors it in SQLite.
