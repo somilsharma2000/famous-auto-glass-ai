@@ -19,7 +19,8 @@ Locked by founder, 2026-12-12. Always follow.
 - Knowledge only from famousautoglass.ca confirmed allowlist; never the old wrong-number page.
 - Collect form-equivalent info; read back phone/email/VIN for confirmation; VIN optional.
 - Never promise exact price, insurance approval/$0, confirmed slot, or arrival time.
-- AI discloses it is AI and that the call is recorded.
+- AI always discloses it is AI. Recording disclosure ONLY if recording is enabled and approved — OFF by default.
+- No warranty claim until client approves written wording.
 - Human escape always available.
 
 ## Benchmark gates before go-live
