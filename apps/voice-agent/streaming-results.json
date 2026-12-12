@@ -1,0 +1,69 @@
+{
+  "first_sentence": "Thanks \u2014 a cracked windshield on your 2021 Honda Civic in Scarborough, I have that noted.",
+  "tts_first_sentence": {
+    "runs_s": [
+      0.988,
+      0.731,
+      0.993,
+      0.602,
+      0.711
+    ],
+    "median_s": 0.731,
+    "max_s": 0.993,
+    "audio_s": 6.36
+  },
+  "stt_base_en": {
+    "model": "base.en",
+    "vad_filter": true,
+    "load_s": 3.35,
+    "runs_s": [
+      1.63,
+      1.389,
+      1.562,
+      1.458,
+      1.398
+    ],
+    "median_s": 1.458,
+    "max_s": 1.63,
+    "transcript": "Hi, my windshield cracked yesterday. I drive a 2021 Honda Civic and I am in Scarborough.",
+    "wer_vs_known": 0.0,
+    "first_audio_median_s": 2.189,
+    "first_audio_worst_s": 2.623
+  },
+  "stt_base_en_novad": {
+    "model": "base.en",
+    "vad_filter": false,
+    "load_s": 1.52,
+    "runs_s": [
+      1.287,
+      1.221,
+      1.277,
+      1.386,
+      1.704
+    ],
+    "median_s": 1.287,
+    "max_s": 1.704,
+    "transcript": "Hi, my windshield cracked yesterday. I drive a 2021 Honda Civic and I am in Scarborough.",
+    "wer_vs_known": 0.0,
+    "first_audio_median_s": 2.018,
+    "first_audio_worst_s": 2.697
+  },
+  "stt_tiny_en": {
+    "model": "tiny.en",
+    "vad_filter": true,
+    "load_s": 36.95,
+    "runs_s": [
+      0.726,
+      0.692,
+      0.736,
+      0.676,
+      0.689
+    ],
+    "median_s": 0.692,
+    "max_s": 0.736,
+    "transcript": "Hi, my windshield cracked yesterday. I drive a 2021 Honda Civic and I am in Scarborough.",
+    "wer_vs_known": 0.0,
+    "first_audio_median_s": 1.423,
+    "first_audio_worst_s": 1.729
+  }
+}
