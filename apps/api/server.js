@@ -91,11 +91,20 @@ function audit(db, actor, action, entity, entityId, detail) {
 }
 
 function leadRow(db, leadId) {
-  const r = db.prepare('SELECT * FROM leads WHERE id=?').get(leadId);
+  const r = db.prepare(`SELECT leads.*, customers.name AS customer_name,
+      customers.phone AS customer_phone, customers.email AS customer_email,
+      vehicles.year AS vehicle_year, vehicles.make AS vehicle_make,
+      vehicles.model AS vehicle_model, vehicles.vin AS vehicle_vin,
+      vehicles.vin_status AS vehicle_vin_status, vehicles.features AS vehicle_features
+    FROM leads
+    LEFT JOIN customers ON customers.id = leads.customer_id
+    LEFT JOIN vehicles ON vehicles.id = leads.vehicle_id
+    WHERE leads.id=?`).get(leadId);
   if (!r) return null;
   return { ...r, mobile_service: r.mobile_service === null ? null : !!r.mobile_service,
     price_promised_by_ai: !!r.price_promised_by_ai, is_demo: !!r.is_demo,
-    missing_fields: JSON.parse(r.missing_fields) };
+    missing_fields: JSON.parse(r.missing_fields),
+    vehicle_features: JSON.parse(r.vehicle_features || '{}') };
 }
 
 function createServer({ dbPath, token } = {}) {
@@ -104,7 +113,10 @@ function createServer({ dbPath, token } = {}) {
 
   function send(res, code, obj) {
     const body = JSON.stringify(obj);
-    res.writeHead(code, { 'content-type': 'application/json' });
+    res.writeHead(code, { 'content-type': 'application/json',
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'authorization, content-type',
+      'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' });
     res.end(body);
   }
   function readBody(req) {
@@ -129,6 +141,12 @@ function createServer({ dbPath, token } = {}) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
+    if (req.method === 'OPTIONS') { // CORS preflight for local dashboard
+      res.writeHead(204, { 'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' });
+      return res.end();
+    }
     try {
       if (path === '/health' && req.method === 'GET') {
         return send(res, 200, { ok: true, service: 'famous-auto-glass-api', mode: 'local' });
