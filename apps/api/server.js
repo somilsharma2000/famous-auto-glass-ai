@@ -22,6 +22,7 @@ const authLib = require('./auth');
 const { can, permissionsFor, LABELS } = require('./permissions');
 const wa = require('./whatsapp');
 const feat = require('./features');
+const { log } = require('./logger');
 
 const LEAD_TRANSITIONS = {
   NEW: ['CONTACTED', 'QUOTE_PENDING', 'NEEDS_REVIEW', 'UNREACHABLE', 'DUPLICATE_REVIEW', 'CANCELLED'],
@@ -193,7 +194,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
       'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
       'access-control-allow-headers': 'authorization, content-type',
       'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
-      'cache-control': 'no-store' });
+      'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     res.end(body);
   }
   function readBody(req) {
@@ -205,6 +206,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         try { resolve(JSON.parse(data)); } catch { reject(new Error('bad_json')); }
       });
       req.on('error', reject);
+      setTimeout(() => reject(new Error('body_timeout')), 10000).unref?.();
     });
   }
   function authOf(req) {
@@ -301,6 +303,12 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
   }
 
   const server = http.createServer(async (req, res) => {
+    const reqId = crypto.randomBytes(8).toString('hex');
+    const t0 = Date.now();
+    res.setHeader('x-request-id', reqId);
+    res.on('finish', () => log(res.statusCode >= 500 ? 'error' : 'info', 'http_request',
+      { req_id: reqId, method: req.method, path: new URL(req.url, 'http://localhost').pathname,
+        status: res.statusCode, ms: Date.now() - t0 }));
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
     if (req.method === 'OPTIONS') { // CORS preflight for local dashboard
@@ -313,9 +321,20 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     try {
       if (path === '/health' && req.method === 'GET') {
         return send(res, 200, { ok: true, service: 'famous-auto-glass-api',
+          deploy_sha: process.env.DEPLOY_SHA || process.env.VERCEL_GIT_COMMIT_SHA || null,
           mode: process.env.APP_MODE || 'local', storage: 'sqlite',
           recording: false, login_configured: !!(authLib.loadUsers().length && process.env.SESSION_SECRET),
           email_configured: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.ALERT_EMAIL_TO) });
+      }
+      if (path === '/ready' && req.method === 'GET') {
+        // Readiness = can actually serve: DB answers + auth configured.
+        // Liveness (/health) stays dumb so orchestrators don't kill on config.
+        let dbOk = false; try { dbOk = db.prepare('SELECT 1 AS n').get().n === 1; } catch {}
+        const checks = { db: dbOk, auth_tokens: tokenList.length > 0,
+          login: !!(authLib.loadUsers().length && process.env.SESSION_SECRET) };
+        const ready = checks.db && checks.auth_tokens;
+        return send(res, ready ? 200 : 503, { ready, checks,
+          deploy_sha: process.env.DEPLOY_SHA || process.env.VERCEL_GIT_COMMIT_SHA || null });
       }
       if (path === '/auth/login' && req.method === 'POST') {
         const users = authLib.loadUsers();
@@ -905,6 +924,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     } catch (e) {
       if (e.message === 'bad_json') return send(res, 400, { error: 'invalid JSON' });
       if (e.message === 'too_large') return send(res, 413, { error: 'body too large' });
+      if (e.message === 'body_timeout') return send(res, 408, { error: 'request timeout' });
       return send(res, 500, { error: 'internal' });
     }
   });
@@ -914,13 +934,13 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
 
 if (require.main === module) {
   if (!process.env.API_TOKEN && !process.env.API_TOKENS_JSON) {
-    console.error('API_TOKEN or API_TOKENS_JSON env required — refusing to start without auth.');
+    log('error', 'startup_refused_no_auth', {});
     process.exit(1);
   }
   const port = Number(process.env.PORT || 8787);
   const srv = createServer({ dbPath: process.env.DB_PATH || 'famous-auto-glass.db' });
   startOutboxScheduler(srv.db, Number(process.env.OUTBOX_INTERVAL_MS || 60000));
-  srv.listen(port, () => console.log(`local api on http://localhost:${port} (local only)`));
+  srv.listen(port, () => log('info', 'api_listening', { port }));
 }
 
 module.exports = { createServer, LEAD_TRANSITIONS, openDb };

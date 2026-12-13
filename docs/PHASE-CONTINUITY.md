@@ -8,16 +8,17 @@ separate, then combined.
 |---|---|---|---|
 | 0 Discovery/audit | Master production + financial + revenue audits | DONE (audit) | MASTER-PRODUCTION-AUDIT.md; verdict NOT safe for real calls |
 | 1 Design | Domain, roles, workflows, schema, state machines, failure register | DONE-local | DOMAIN-MAP.md, schema.sql design; Postgres drift still open (F-17) |
-| 2 Foundation | Repo, env, migrations, auth, core API, logging, CI, backup | IN PROGRESS | This batch: F-06 malformed tokens, F-07 session revalidation, F-16 outbox poison, F-12 price floor, F-13 past-booking — tests 95 pass. Batch2: schema drift synced both ways + drift gate test, migration 0002, RLS test script (hosted run BLOCKED), CI=npm test full + api syntax. Open: hosted PG/RLS run, backup/restore, reproducible deploy SHA |
+| 2 Foundation | Repo, env, migrations, auth, core API, logging, CI, backup | IN PROGRESS | This batch: F-06 malformed tokens, F-07 session revalidation, F-16 outbox poison, F-12 price floor, F-13 past-booking — tests 95 pass. Batch2: schema drift synced both ways + drift gate test, migration 0002, RLS test script (hosted run BLOCKED), CI=npm test full + api syntax. Batch3: structured JSON logging (redacted, req-id), /ready readiness, deploy SHA pin (/health + /ready + api/health), security headers, body timeout. Open: hosted PG/RLS run, backup/restore drill (external) |
 | 3 Core backend | Customers, calls, leads, quotes, jobs, notifications, recovery | PARTIAL-local | E2E 15/15 local; hosted proof BLOCKED |
 | 4 Voice AI | Agent, tools, knowledge, routing, transfer/voicemail, evals | PARTIAL | Founder voice/latency gate FAILED (6–7s, got-it opener); builder≠repo drift; carrier BLOCKED client |
 | 5 Dashboard | Technician + admin all actions | PARTIAL-local | Cards/pipeline/admin present; server auth/hosted API BLOCKED |
 | 6 Hardening | Security, privacy, load, regression, restore, cost | NOT STARTED as phase | P0 fixes applied; load/restore/360 BLOCKED |
 | 7 Controlled launch | Limited traffic, monitoring | BLOCKED | Client carrier/info/payment + all gates |
 
-## Next batch (Phase 2 remainder, in order)
-1. Structured logging + readiness health.
-2. Hosted PG apply + RLS non-owner run + backup/restore drill (external).
-3. Reproducible deploy SHA pin.
-Guardian gate: regression green (98 node + E2E 15 + voice 15 + QA 21
-on 2026-12-13) before any Phase 3+ claim.
+## Next batch
+Phase 2 local remainder DONE (logging/readiness/SHA). External only:
+hosted PG apply + RLS non-owner run + backup/restore drill.
+Phase 3 backend hardening batch started: body timeout, security headers.
+Guardian/Devil gate: regression green (102 node + E2E 15 + voice 15 +
+QA 21 on 2026-12-13). Devil notes: /ready is public (booleans only, no
+values); access log records pathname only, never query/body/PII.
