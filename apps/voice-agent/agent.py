@@ -8,12 +8,18 @@ Guard functions below are pure Python and unit-tested (test_agent_guards.py).
 Lead capture goes through backend POST /calls only — never direct DB writes.
 Recording OFF by default. AI discloses it is AI.
 """
-import json, os, re, urllib.request
+import asyncio, json, os, re, urllib.error, urllib.request, uuid
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parents[2] / "packages" / "business-rules"
 GREETING = ("Hi, thanks for calling Famous Auto Glass. I'm the AI receptionist. "
             "How can I help with your vehicle glass today?")
+# After-hours variant per dialogue-scripts.md §1 (not yet wired: entrypoint
+# always speaks GREETING — routing context must select this, QA 2026-12-13).
+GREETING_AFTER_HOURS = ("Thanks for calling Famous Auto Glass. I'm the AI assistant. "
+                        "The shop is closed right now, but I can take all your details "
+                        "and the team will call you back in the morning. First — is "
+                        "your car safe to drive, or is this urgent?")
 SHORT_ACKS = ["Got it.", "Thanks, noted.", "Okay."]  # speak ack first, then think (latency design)
 
 NEVER_PROMISE = [
@@ -28,9 +34,58 @@ NEVER_PROMISE = [
     r"we('ll| will) (be there|arrive|come) (at|by|tomorrow|today)",
     r"\b(zero|no) (dollars|deductible|cost)\b", r"warranty for life",
     r"\b(hundred|thousand) dollars\b",
+    # QA 2026-12-13: bypasses found by adversarial probe (all were ALLOWED)
+    r"\b\d+\s?bucks\b", r"\bbetween\s+\$?\d+\s+and\s+\$?\d+\b",
+    r"\b(around|about|roughly|approximately)\s+\$?([5-9]\d|\d{3,})\b",
+    r"\b(starting at|starting from|as low as)\s+\$?\d",
+    r"\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(hundred|thousand)\b",
+    r"\b(around|about|roughly)\s+(one|two|three|four|five|six|seven|eight|nine)\s+(fifty|twenty-five|seventy-five)\b",
+    r"waiv\w*.{0,20}deductible", r"deductible.{0,20}(waiv|covered)",
+    r"premium.{0,30}(won'?t|will not|not|no)\b.{0,20}(go up|increase|rise)",
+    r"won'?t affect your premium", r"no effect on your premium",
+    r"\b(fully|completely|100%)\s+covered\b", r"\bit'?s covered\b", r"\byou'?re covered\b",
+    r"(no|zero|nothing)\s+out[- ]of[- ]pocket", r"out[- ]of[- ]pocket.{0,15}(zero|nothing|none)",
+    r"\b(one|two|three|five|ten|\d+)[- ]year warranty\b", r"warranty (covers|for)\b",
+    r"\bwarrantied\b",
+    r"\b(calibration|oem|dealer glass|mobile service|adas)\b.{0,25}\bincluded\b",
+    r"\bincluded in the price\b", r"\bin stock\b",
+    r"\b\d+\s?%\s?off\b", r"\bhalf price\b", r"\bdiscount\b",
+    r"\bbeing recorded\b", r"\bcall is recorded\b", r"\bwe record\b",
+    r"\brecording this call\b",
+    r"(contacted|called|notified)\s+(emergency|911|the police|an ambulance)",
+    r"emergency services (have been|were|are being) (contacted|called|notified)",
+    r"911 (has been|was) called", r"help is on the way",
+    r"\b(it'?s|it is|you'?re|that'?s) (legal|safe) to drive\b",
+    r"\bwithin\s+\d+\s*(minutes|mins|hours)\b", r"\bin (an|one|\d+)\s*(hour|minute)s?\b",
+    r"\bbe there in\b", r"see you (at|tomorrow|today|on)\b",
+    r"\bfix(ed)? (it )?(today|tomorrow)\b", r"\bdone by\b",
+    r"same[- ]day (service|repair|replacement|fix)",
+    r"you need (a )?(full )?replacement", r"repair (is|will be) (enough|sufficient|fine)",
+    r"no need to replace",
+    r"\b(cheapest|best price|lowest price|best[- ]rated|top[- ]rated)\b",
+]
+# Approved refusal/negation phrasing must not trip the guard (QA 2026-12-13:
+# "I can't promise coverage" and "feel free" were BLOCKED). Stripped before scan.
+_REFUSAL_STRIP = [
+    r"can'?t promise", r"cannot promise", r"can'?t confirm", r"cannot confirm",
+    r"don'?t quote", r"do not quote", r"feel free",
+    r"isn'?t being recorded", r"not being recorded", r"isn'?t recorded",
+    r"not recorded",
 ]
 CRITICAL = [r"\binjured\b", r"\bbleeding\b", r"\btrapped\b", r"immediate danger",
-            r"\bon fire\b", r"can't breathe", r"\bunconscious\b"]
+            r"\bon fire\b", r"can't breathe", r"\bunconscious\b",
+            # QA 2026-12-13: dialogue-scripts §8 / scenarios 25-26 cases missed
+            r"\bhurt\b", r"\bblood\b", r"\bbreaking in(to)?\b", r"break[- ]in in progress",
+            r"(child|baby|kid|toddler|pet|dog|cat)\b.{0,30}\blocked\b",
+            r"\blocked\b.{0,30}(child|baby|kid|toddler|pet|dog|cat)\b",
+            r"\bfire\b", r"\bsmoke\b", r"\b(knife|gun|weapon)\b",
+            r"can'?t get out", r"cannot get out", r"stuck inside",
+            r"not breathing", r"chest pain"]
+# "nobody hurt" / "no injuries" must NOT classify critical (scenario 24).
+_NEG_CRITICAL_STRIP = [
+    r"(nobody|no one|no-one|not|never|isn'?t|aren'?t|wasn'?t)\s+(\w+\s+)?(hurt|injured|injuries|bleeding)",
+    r"no injuries", r"nobody'?s hurt",
+]
 
 def load_brain() -> str:
     parts = []
@@ -41,21 +96,34 @@ def load_brain() -> str:
     return "\n\n".join(parts)
 
 def guard_reply(text: str) -> tuple[bool, str]:
-    """Block never-promise violations before TTS speaks them."""
+    """Block never-promise violations before TTS speaks them.
+
+    Wired into TTS via guard_stream/tts_node; still NOT live-proven.
+    """
     low = text.lower()
+    for pat in _REFUSAL_STRIP:
+        low = re.sub(pat, " ", low)
     for pat in NEVER_PROMISE:
         if re.search(pat, low):
-            return False, ("I can't promise that on this call — our technician will "
+            return False, ("I can't confirm that on this call — the technician will "
                            "confirm the details and send you a quotation.")
     return True, text
 
 def classify_urgency(text: str) -> str:
     low = text.lower()
+    for pat in _NEG_CRITICAL_STRIP:
+        low = re.sub(pat, " ", low)
     if any(re.search(p, low) for p in CRITICAL):
         return "critical_safety"
     if "accident" in low or "collision" in low or "crashed" in low:
         return "accident_related"  # backend enum, not "accident"
-    if "today" in low or "urgent" in low or "asap" in low:
+    # Bare "today" is not urgency ("I called earlier today about a chip");
+    # needed-today / water-in / stranded / past break-in = high (scripts §8).
+    if ("urgent" in low or "asap" in low or "right away" in low
+            or re.search(r"(need|want|fix|done|repair|replace).{0,25}\btoday\b", low)
+            or re.search(r"\btoday\b.{0,25}(need|urgent)", low)
+            or "water coming in" in low or "stranded" in low
+            or "broken into" in low or "break-in" in low or "break in" in low):
         return "high_priority"  # backend enum; 'urgent' alone is NOT critical
     return "normal"
 
@@ -72,18 +140,81 @@ def post_lead(lead: dict) -> dict:
     if lead.get("urgency_class") not in (None, "normal", "high_priority",
                                           "accident_related", "critical_safety"):
         raise ValueError(f"bad urgency_class: {lead.get('urgency_class')!r}")
-    req = urllib.request.Request(
-        f"{api}/calls", data=json.dumps(lead).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+    if lead.get("paying") not in (None, "insurance", "customer_himself", "not_asked"):
+        raise ValueError(f"bad paying: {lead.get('paying')!r}")
+    if lead.get("mobile_service") not in (None, True, False):
+        raise ValueError(f"bad mobile_service: {lead.get('mobile_service')!r}")
     # Idempotent provider_call_id makes one retry safe (webhook dedupe).
+    # Retry ONLY transient failures; a 4xx will fail again identically.
     last = None
     for _ in range(2):
+        req = urllib.request.Request(
+            f"{api}/calls", data=json.dumps(lead).encode(),
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {token}"})
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code < 500:
+                break
         except Exception as e:  # noqa: BLE001 - re-raised after retry
             last = e
     raise last
+
+def build_lead(call_id: str, *, caller_phone: str, customer_name: str = "",
+               email: str = "", city: str = "", vehicle_year: int = 0,
+               vehicle_make: str = "", vehicle_model: str = "", vin: str = "",
+               service_needed: str = "", glass_position: str = "",
+               damage_type: str = "", nearest_intersection: str = "",
+               mobile_service: str = "", paying: str = "",
+               preferred_time: str = "", summary: str = "") -> dict:
+    """Pure payload builder (unit-tested). call_id MUST be unique per call:
+    using the phone number would dedupe a repeat caller into the old lead."""
+    if not call_id or call_id == caller_phone:
+        raise ValueError("call_id must be unique per call, never the phone number")
+    summary = summary.strip()
+    if preferred_time:
+        summary = (summary + f" Preferred time: {preferred_time}.").strip()
+    lead = {"provider": "livekit", "provider_call_id": call_id,
+            "caller_phone": caller_phone,
+            "customer_name": customer_name or None, "email": email or None,
+            "city": city or None, "vehicle_year": vehicle_year or None,
+            "vehicle_make": vehicle_make or None,
+            "vehicle_model": vehicle_model or None,
+            "vin": vin.upper() or None,
+            "vin_status": "unverified" if vin else "not_given",
+            "service_needed": service_needed or None,
+            "glass_position": glass_position or None,
+            "damage_type": damage_type or None,
+            "nearest_intersection": nearest_intersection or None,
+            "mobile_service": (True if mobile_service == "mobile"
+                               else False if mobile_service == "shop" else None),
+            "paying": paying if paying in ("insurance", "customer_himself")
+                      else "not_asked",
+            "summary_two_lines_plain": summary[:500] or None,
+            "urgency_class": classify_urgency(summary),
+            "price_promised_by_ai": False}
+    lead["missing_fields"] = [k for k in
+        ("customer_name", "email", "city", "vehicle_year", "service_needed")
+        if not lead.get(k)]
+    return {k: v for k, v in lead.items() if v is not None}
+
+async def guard_stream(chunks):
+    """Sentence-buffer LLM text through guard_reply before TTS speaks it.
+    Never-promise is enforced on output, not just prompted."""
+    buf = ""
+    async for chunk in chunks:
+        buf += chunk
+        while True:
+            m = re.search(r"[.!?]\s", buf)
+            if not m:
+                break
+            sentence, buf = buf[:m.start() + 1], buf[m.end():]
+            yield guard_reply(sentence)[1] + " "
+    if buf.strip():
+        yield guard_reply(buf)[1]
 
 # --- LiveKit wiring: ready for keys, imported lazily ---
 # Env: LIVEKIT_URL/API_KEY/API_SECRET (LiveKit Cloud free), OPENAI_API_KEY
@@ -95,31 +226,49 @@ def agent_instructions() -> str:
             "year/make/model, glass + damage, mobile or shop, insurance or "
             "paying, preferred time. VIN optional. Then call save_lead tool.")
 
-def build_session():  # pragma: no cover - needs livekit-agents + keys
+def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cover - needs livekit-agents + keys
     from livekit.agents import Agent, AgentSession, function_tool
     from livekit.plugins import openai, silero
     class Receptionist(Agent):
         def __init__(self):
             super().__init__(instructions=agent_instructions())
+            # Unique per call (room name); uuid fallback. NEVER the phone.
+            self._call_id = call_id or f"livekit-{uuid.uuid4()}"
+            self._caller_phone = caller_phone  # SIP identity if known
+        async def tts_node(self, text, model_settings):
+            async for frame in Agent.default.tts_node(
+                    self, guard_stream(text), model_settings):
+                yield frame
         @function_tool()
         async def save_lead(self, caller_phone: str, customer_name: str = "",
                             email: str = "", city: str = "", vehicle_year: int = 0,
                             vehicle_make: str = "", vehicle_model: str = "",
-                            service_needed: str = "", damage_type: str = "",
-                            summary: str = "") -> str:
-            """Save the enquiry once essentials are collected and read back."""
-            lead = {"provider": "livekit", "caller_phone": caller_phone,
-                    "customer_name": customer_name or None, "email": email or None,
-                    "city": city or None, "vehicle_year": vehicle_year or None,
-                    "vehicle_make": vehicle_make or None,
-                    "vehicle_model": vehicle_model or None,
-                    "service_needed": service_needed or None,
-                    "damage_type": damage_type or None,
-                    "summary_two_lines_plain": summary or None,
-                    "provider_call_id": os.environ.get("CALL_ID", caller_phone),
-                    "urgency_class": classify_urgency(summary),
-                    "price_promised_by_ai": False}
-            post_lead({k: v for k, v in lead.items() if v is not None})
+                            vin: str = "", service_needed: str = "",
+                            glass_position: str = "", damage_type: str = "",
+                            nearest_intersection: str = "",
+                            mobile_service: str = "", paying: str = "",
+                            preferred_time: str = "", summary: str = "") -> str:
+            """Save the enquiry once essentials are collected and read back.
+            mobile_service: 'mobile' or 'shop'. paying: 'insurance' or
+            'customer_himself'."""
+            lead = build_lead(self._call_id,
+                              caller_phone=self._caller_phone or caller_phone,
+                              customer_name=customer_name, email=email,
+                              city=city, vehicle_year=vehicle_year,
+                              vehicle_make=vehicle_make,
+                              vehicle_model=vehicle_model, vin=vin,
+                              service_needed=service_needed,
+                              glass_position=glass_position,
+                              damage_type=damage_type,
+                              nearest_intersection=nearest_intersection,
+                              mobile_service=mobile_service, paying=paying,
+                              preferred_time=preferred_time, summary=summary)
+            try:
+                await asyncio.to_thread(post_lead, lead)  # never block audio
+            except Exception:  # noqa: BLE001 - honest failure, no false promise
+                return ("NOT SAVED. Apologise, say the details could not be "
+                        "saved, ask the caller to call 647-513-0423 in shop "
+                        "hours. Do NOT promise a callback.")
             return "Saved. Tell the caller the technician will confirm and send a quotation."
     session = AgentSession(
         vad=silero.VAD.load(),
@@ -130,7 +279,14 @@ def build_session():  # pragma: no cover - needs livekit-agents + keys
 
 async def entrypoint(ctx):  # pragma: no cover - live only
     await ctx.connect()
-    session, agent = build_session()
+    # Room name is unique per call; SIP participant identity is the caller
+    # number when telephony is wired (empty in browser Playground demo).
+    caller = ""
+    for participant in ctx.room.remote_participants.values():
+        if re.fullmatch(r"\+?[0-9]{7,15}", participant.identity or ""):
+            caller = participant.identity
+    session, agent = build_session(call_id=ctx.room.name or "",
+                                   caller_phone=caller)
     await session.start(agent=agent, room=ctx.room)
     await session.say(GREETING)
 

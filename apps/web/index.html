@@ -302,12 +302,12 @@ var requests = [
 ];
 
 
-/* ---- API mode: ?api=http://localhost:8787&token=XXX ----
+/* ---- API mode: ?api=http://localhost:8787 then login (no token in URL) ----
    No params = sample demo (unchanged). API mode = real local leads;
    if the API is unreachable we fall back to labelled sample demo. */
 var qs = new URLSearchParams(location.search);
 var API_BASE = (qs.get("api") || "").replace(/\/$/, "");
-var API_TOKEN = qs.get("token") || sessionStorage.getItem("fag_session") || "";
+var API_TOKEN = sessionStorage.getItem("fag_session") || ""; // login session only, never URL token
 var apiMode = false;
 
 function esc(x) {
@@ -326,9 +326,10 @@ function apiFetch(path, opts) {
     });
   });
 }
-var STATUS_FROM_API = { NEW: "New", CONTACTED: "Called back", QUOTE_PENDING: "Called back",
-  QUOTE_SENT: "Quotation sent", APPROVED: "Job booked", DECLINED: "Done",
-  CLOSED: "Done", CANCELLED: "Done", NEEDS_REVIEW: "New", UNREACHABLE: "Called back" };
+var STATUS_FROM_API = { NEW: "New", CONTACTED: "Called back", QUOTE_PENDING: "Quotation pending",
+  QUOTE_SENT: "Quotation sent", APPROVED: "Job booked", DECLINED: "Customer said no",
+  CLOSED: "Done", CANCELLED: "Cancelled", NEEDS_REVIEW: "Check needed",
+  UNREACHABLE: "Could not reach", DUPLICATE_REVIEW: "Check duplicate" };
 var STATUS_TO_API = { "Called back": "CONTACTED", "Job booked": "APPROVED", "Done": "CLOSED" };
 
 function mapLead(l) {

@@ -62,3 +62,37 @@ Stage: **Demo/Prototype only. Not ready for real customer calls.**
 - Hosting config: package.json, vercel.json, .env.example, docs/HOSTING.md.
 - Tests: node 32/32, E2E 15/15, voice guards 11/11.
 - Still truly external: LiveKit login/keys + live call proof, client info (carrier/shop phone/Sunday/alerts), client-paid Canada number + WhatsApp, hosted Postgres RLS proof, legal review.
+
+## Batch 2026-12-13 Team 2 (backend lead→dashboard wiring + hosting prep)
+- Journey proven in tests: voice save_lead payload (ai role) → POST /calls
+  → dashboard login session → GET /leads visible; repeat caller = 2nd lead.
+- Bugs fixed: .env.example gitignored (would not push), CI missing newest
+  test file, save_lead phone-as-call-id dedupe, guard not wired to TTS,
+  sync POST blocking audio, dashboard URL token + misleading status labels,
+  Postgres schema apply-failure (missing column), outbox burning attempts
+  with no recipient, garbage vehicle fields 500→400.
+- Hosting prep: Dockerfile, database/apply-neon.sh, richer /health.
+- Tests: node 37/37, E2E 15/15, voice guards 15/15.
+- Still external: LiveKit keys/live call, Neon account + RLS proof +
+  Postgres driver wiring, API host account, client info, Canada number.
+
+## Batch 2026-12-13 Team 3 (QA benchmarks, English only)
+- Adversarial probe: 31/31 never-promise bypass phrasings were ALLOWED by
+  guard (bucks/range/worded price, deductible waived, premium, fully
+  covered, warranty years, in stock, % off, recording claim,
+  emergency-contacted, legal-to-drive, minute promises, repair/replace
+  decision) + approved refusals ("can't promise coverage", "feel free")
+  were BLOCKED. Guard hardened, false positives fixed, replacement text
+  passes own guard. Regression: apps/voice-agent/test_qa_regression.py
+  (wired into npm test + CI).
+- Urgency classifier missed child/pet locked in, break-in in progress,
+  hurt, smoke (scenarios 25-26 classified normal); bare "today" false-high;
+  "nobody hurt" negation missing. All fixed + tested.
+- behaviour.md English greeting claimed "team is on another call"
+  (dialogue-scripts forbids) — fixed; pa/hi drafts still carry it, fix at
+  native check. GREETING_AFTER_HOURS added but entrypoint does not select
+  it yet; emergency_line() still never called live (911 = prompt only).
+  Register B12/B13 added (timing has no backend column, folded in summary).
+- Tests after QA: node 37/37, E2E 15/15, voice guards 15/15, QA
+  regression 14/14. Latency p50 ≤1.5s still NOT met (2.19s base / 1.42s
+  tiny, clean synthetic only). No live call proof — demo/prototype only.

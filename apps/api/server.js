@@ -231,7 +231,10 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     }
     try {
       if (path === '/health' && req.method === 'GET') {
-        return send(res, 200, { ok: true, service: 'famous-auto-glass-api', mode: 'local' });
+        return send(res, 200, { ok: true, service: 'famous-auto-glass-api',
+          mode: process.env.APP_MODE || 'local', storage: 'sqlite',
+          recording: false, login_configured: !!(authLib.loadUsers().length && process.env.SESSION_SECRET),
+          email_configured: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.ALERT_EMAIL_TO) });
       }
       if (path === '/auth/login' && req.method === 'POST') {
         const users = authLib.loadUsers();
@@ -280,7 +283,11 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             !optStr(b.service_needed, 80) || !optStr(b.glass_position, 80) ||
             !optStr(b.damage_type, 120) || !optStr(b.nearest_intersection, 200) ||
             !optStr(b.summary_two_lines_plain, 500) || !optStr(b.language, 20) ||
-            !optStr(b.intent, 40) || !optStr(b.source, 60) || !optStr(b.provider, 40)) return bad('text field');
+            !optStr(b.intent, 40) || !optStr(b.source, 60) || !optStr(b.provider, 40) ||
+            !optStr(b.vehicle_make, 60) || !optStr(b.vehicle_model, 60) ||
+            !optStr(b.vehicle_trim, 60) || !optStr(b.call_outcome, 40) ||
+            !optStr(b.call_started_at_utc, 40) || !optStr(b.call_ended_at_utc, 40)) return bad('text field');
+        if (b.is_demo !== undefined && typeof b.is_demo !== 'boolean') return bad('is_demo');
         if (b.vin_status && !VIN_STATUS.includes(b.vin_status)) return bad('vin_status');
         if (b.paying && !PAYING.includes(b.paying)) return bad('paying');
         if (b.vin && !(typeof b.vin === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/i.test(b.vin))) return bad('vin');

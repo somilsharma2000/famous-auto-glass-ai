@@ -2,6 +2,8 @@
 -- PostgreSQL is the FINAL authoritative database (P0 audit correction
 -- 2026-12-13). Cloudflare D1 is REJECTED as primary DB (no second primary).
 -- Status: DESIGN ONLY, not applied to any hosted database yet.
+-- Apply: database/apply-neon.sh (idempotent). API still on SQLite until
+-- Postgres driver wiring lands; do not point real leads here before RLS test.
 -- Local dev mirrors these tables in SQLite (apps/api/server.js).
 -- Every table carries tenant_id so Row Level Security can isolate businesses
 -- when this becomes multi-tenant. One authoritative database only.
@@ -10,14 +12,14 @@
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE TABLE tenants (
+CREATE TABLE IF NOT EXISTS tenants (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name        text NOT NULL,
   timezone    text NOT NULL DEFAULT 'America/Toronto',
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
   name        text,
@@ -29,7 +31,7 @@ CREATE TABLE customers (
   UNIQUE (id, tenant_id)
 );
 
-CREATE TABLE vehicles (
+CREATE TABLE IF NOT EXISTS vehicles (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
   customer_id uuid,
@@ -46,7 +48,7 @@ CREATE TABLE vehicles (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE calls (
+CREATE TABLE IF NOT EXISTS calls (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id         uuid NOT NULL REFERENCES tenants(id),
   provider_call_id  text NOT NULL,               -- idempotency key (e.g. Twilio CallSid)
@@ -65,7 +67,7 @@ CREATE TABLE calls (
   UNIQUE (id, tenant_id)
 );
 
-CREATE TABLE leads (
+CREATE TABLE IF NOT EXISTS leads (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id             uuid NOT NULL REFERENCES tenants(id),
   call_id               uuid,
@@ -96,9 +98,9 @@ CREATE TABLE leads (
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX leads_tenant_status_idx ON leads (tenant_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS leads_tenant_status_idx ON leads (tenant_id, status, created_at DESC);
 
-CREATE TABLE quotes (
+CREATE TABLE IF NOT EXISTS quotes (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id),
   lead_id       uuid NOT NULL,
@@ -109,10 +111,13 @@ CREATE TABLE quotes (
   tax_note      text,
   sent_via      text CHECK (sent_via IN ('whatsapp','sms','email','phone')),
   approved_by   text NOT NULL,                   -- authenticated user id from auth, never request body
+  delivery_status text NOT NULL DEFAULT 'RECORDED_NOT_SENT'
+                CHECK (delivery_status IN ('RECORDED_NOT_SENT','QUEUED','SENT','FAILED')),
+  sent_at       timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE jobs (
+CREATE TABLE IF NOT EXISTS jobs (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id),
   lead_id       uuid NOT NULL,
@@ -124,11 +129,12 @@ CREATE TABLE jobs (
      'WAITING_FOR_PARTS','CALIBRATION_REQUIRED','COMPLETED','CANCELLED')),
   scheduled_for timestamptz,                     -- only after availability checked
   technician    text,  -- legacy label; assigned_user_id is the real identity
+  assigned_user_id uuid,  -- FK to users(id, tenant_id) added below
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid NOT NULL REFERENCES tenants(id),
   lead_id       uuid,
@@ -145,7 +151,7 @@ CREATE TABLE notifications (
   UNIQUE (tenant_id, dedupe_key)
 );
 
-CREATE TABLE audit_log (
+CREATE TABLE IF NOT EXISTS audit_log (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
   actor       text NOT NULL,                     -- 'ai' | 'technician' | 'owner' | 'system'
@@ -157,7 +163,7 @@ CREATE TABLE audit_log (
 );
 
 -- Staff identities + roles (approved_by / assigned_user_id reference these)
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
   role        text NOT NULL CHECK (role IN ('owner','technician','ai')),
@@ -168,11 +174,15 @@ CREATE TABLE users (
   UNIQUE (id, tenant_id),
   UNIQUE (tenant_id, email)
 );
-ALTER TABLE jobs ADD CONSTRAINT jobs_assigned_user_fk
-  FOREIGN KEY (assigned_user_id, tenant_id) REFERENCES users(id, tenant_id);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'jobs_assigned_user_fk') THEN
+    ALTER TABLE jobs ADD CONSTRAINT jobs_assigned_user_fk
+      FOREIGN KEY (assigned_user_id, tenant_id) REFERENCES users(id, tenant_id);
+  END IF;
+END $$;
 
 -- Every provider webhook event: duplicate / out-of-order protection + audit
-CREATE TABLE webhook_events (
+CREATE TABLE IF NOT EXISTS webhook_events (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id         uuid NOT NULL REFERENCES tenants(id),
   provider          text NOT NULL,
@@ -187,7 +197,7 @@ CREATE TABLE webhook_events (
 
 -- Transactional outbox: written in the SAME transaction as the lead;
 -- delivery worker retries from here, so alerts cannot be lost on crash.
-CREATE TABLE outbox (
+CREATE TABLE IF NOT EXISTS outbox (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
   lead_id     uuid,
@@ -206,7 +216,7 @@ CREATE TABLE outbox (
 
 -- Customer history without risky auto-merge: phone match only SUGGESTS,
 -- a human/system review confirms before records merge (shared family phones).
-CREATE TABLE customer_activity (
+CREATE TABLE IF NOT EXISTS customer_activity (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
   customer_id uuid,
@@ -228,6 +238,7 @@ BEGIN
     'jobs','notifications','audit_log','users','webhook_events','outbox',
     'customer_activity']
   LOOP
+    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %I', t);
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format(
@@ -239,5 +250,6 @@ END $$;
 -- tenants table itself: app role gets no blanket access; manage via admin.
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_self ON tenants;
 CREATE POLICY tenant_self ON tenants
   USING (id = current_setting('app.tenant_id', true)::uuid);

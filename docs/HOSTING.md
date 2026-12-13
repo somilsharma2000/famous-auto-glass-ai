@@ -26,3 +26,22 @@ English only this phase (founder ruling 2026-12-13).
 Canada number (Telnyx Verified / VoIP.ms), WhatsApp Business, carrier
 forwarding + voicemail off, paid hosting, legal/privacy review,
 360-call gate. See PROJECT-STATUS.md.
+
+## Batch 2026-12-13 Team 2 (wiring audit)
+- API Docker image: `Dockerfile` (node:22-alpine, non-root, /data volume,
+  healthcheck). Any Docker host; mount persistent disk at /data or SQLite
+  leads die on redeploy. Set env from `.env.example` (now committable —
+  gitignore exception added; real `.env` still ignored).
+- Neon schema: `DATABASE_URL=... sh database/apply-neon.sh` (idempotent,
+  verifies tables + RLS flags). Schema bugs fixed: missing
+  `jobs.assigned_user_id` column (uuid), quotes delivery columns.
+  Still NOT API-connected: no Postgres driver in code yet.
+- `GET /health` now reports mode/storage/recording/login/email configured
+  (booleans only, no secrets) for demo proof.
+- Dashboard: login session only (URL token removed); open
+  `?api=https://your-api` on the Vercel dashboard, set API
+  `ALLOWED_ORIGIN` to the dashboard origin in production.
+- Voice `save_lead`: unique call id per room (repeat caller = new lead),
+  full enquiry fields, non-blocking POST, honest not-saved reply,
+  never-promise guard on spoken output (sentence-buffered tts_node).
+  LiveKit session still unproven — needs keys + live call.

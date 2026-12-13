@@ -259,8 +259,11 @@ Context variables the routing layer passes in: `{{call_context}}` =
 ### English (Canadian) — default opening
 Daytime overflow:
 > "Thanks for calling Famous Auto Glass. I'm the AI assistant — the team
-> is on another call, so I picked up. {{recording_notice}}How can I help — a quotation, a booking, or
+> couldn't pick up, so I did. {{recording_notice}}How can I help — a quotation, a booking, or
 > something else?"
+> (Never claim the team is "on another call" unless the system knows that —
+> dialogue-scripts.md §1. Punjabi/Hindi drafts below still carry that phrase;
+> fix at native-speaker check before those languages go live.)
 
 After hours:
 > "Thanks for calling Famous Auto Glass. I'm the AI assistant — the shop

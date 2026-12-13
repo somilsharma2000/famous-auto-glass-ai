@@ -46,12 +46,12 @@ async function processOutbox(db, { env = process.env, sender = null, limit = 20 
   if (!sender && (!cfg.apiKey || !cfg.from)) {
     return { sent: 0, failed: 0, skipped_no_keys: rows.length, pending: rows.length };
   }
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, skippedNoRecipient = 0;
   for (const row of rows) {
     const payload = JSON.parse(row.payload || '{}');
     try {
       const to = payload.to || cfg.alertTo;
-      if (!to) throw new Error('no recipient configured');
+      if (!to) { skippedNoRecipient++; continue; } // config gap, not a send failure
       const msg = { to, subject: payload.subject, text: payload.text };
       if (sender) await sender(msg); else await sendEmail(msg, cfg);
       const t = new Date().toISOString();
@@ -72,6 +72,6 @@ async function processOutbox(db, { env = process.env, sender = null, limit = 20 
         .run(attempts, String(e.message).slice(0, 200), attempts >= 5 ? 'FAILED' : 'PENDING', row.id);
     }
   }
-  return { sent, failed, skipped_no_keys: 0 };
+  return { sent, failed, skipped_no_keys: 0, skipped_no_recipient: skippedNoRecipient };
 }
 module.exports = { processOutbox, leadAlertText, quoteText, emailConfig, sendEmail };
