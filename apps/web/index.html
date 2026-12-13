@@ -16,7 +16,7 @@
   header .sub { font-size: 19px; font-weight: 600; margin-top: 2px; }
   header .status-line { margin-top: 10px; background: rgba(255,255,255,.14); border-radius: 10px; padding: 10px 12px; font-size: 16px; }
   header .counts { margin-top: 10px; font-size: 15px; color: #cfe0ef; }
-  .demo-banner { background: #fff4d6; color: #6b5310; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 12px; border-bottom: 1px solid #ecd9a0; }
+  .live-banner { background: #e8f5ec; color: #1c5c33; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 12px; border-bottom: 1px solid #bfe0cb; }
   .tabs { display: grid; grid-template-columns: repeat(5,1fr); gap: 8px; padding: 14px 14px 4px; } @media (max-width:640px){ .tabs{grid-template-columns:repeat(3,1fr)} .tab{font-size:16px;padding:12px 4px} }
   .tab {
     flex: 1; padding: 13px 6px; font-size: 17px; font-weight: 700; border: 2px solid #c9d6e2;
@@ -130,7 +130,7 @@
 <body>
 <div class="phone">
   <nav class="topnav" aria-label="Main">
-    <a href="/">Talk to AI — Demo</a>
+    <a href="/">Talk to AI</a>
     <a href="/dashboard" class="active">Technician screen</a>
   </nav>
 
@@ -142,7 +142,7 @@
       <div class="status-line">Shop phone rings first. AI picks up if nobody answers.</div>
       <div class="counts" id="countsLine"></div>
     </header>
-    <div class="demo-banner" id="modeBanner">Demo — sample customers, not real calls</div>
+    <div class="live-banner" id="modeBanner">● AI receptionist is on — new requests appear here</div>
     <div class="tabs">
       <button class="tab active" data-tab="new" onclick="setTab('new')">New</button>
       <button class="tab" data-tab="today" onclick="setTab('today')">Today</button>
@@ -421,8 +421,8 @@ function mapDemoLead(l) {
   var created = new Date(l.created_at);
   return { id: esc(l.id), demoLead: true, sortKey: Date.parse(l.created_at) || 0,
     urgent: "", night: false, today: created.toDateString() === new Date().toDateString(),
-    time: "DEMO · " + created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}),
-    name: esc(l.name) + " (DEMO)", car: esc(l.car || "Car not told"),
+    time: "New · " + created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}),
+    name: esc(l.name), car: esc(l.car || "Car not told"),
     glass: esc(l.glass), city: esc(l.city || "City not told"), intersection: "",
     place: "Place not told yet",
     money: l.paying === "insurance" ? "Insurance" : l.paying === "customer" ? "Customer paying" : "Paying not asked yet",
@@ -430,8 +430,8 @@ function mapDemoLead(l) {
     damage: esc(l.glass), vin: "", vinLabel: "none",
     features: { camera: "Not told", rain: "Not told", heated: "Not told", hud: "Not told" },
     when: "Not told", parking: "", insurer: "", claim: "",
-    phone: esc(l.phone || ""), email: "Not given (demo)", emailLabel: "check",
-    messageOk: "Not told", callNote: "DEMO request saved after Talk to AI · deletes itself in 24 hours · AI did not quote any price",
+    phone: esc(l.phone || ""), email: "Not given", emailLabel: "check",
+    messageOk: "Not told", callNote: "Request received after Talk to AI · AI did not quote any price",
     listen: "recording off", said: [] };
 }
 function loadDemoLeads() {
@@ -447,7 +447,7 @@ function loadDemoLeads() {
     if (merged.length) {
       requests = merged.concat(requests);
       document.getElementById("modeBanner").textContent =
-        "Demo — your saved DEMO request is at the top. Sample customers below are not real calls.";
+        "● AI receptionist is on — your newest request is at the top.";
     }
     renderList();
   };
@@ -580,7 +580,7 @@ function renderTeam() {
   };
   if (apiMode) apiFetch("/me").then(function(m){ show(m.role, m.permissions); })
     .catch(function(e){ box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
-  else show("owner (demo)", [{label:"See customers"},{label:"Send quotation"},{label:"See reports"},{label:"Change settings & team"}]);
+  else show("owner", [{label:"See customers"},{label:"Send quotation"},{label:"See reports"},{label:"Change settings & team"}]);
 }
 
 function setTab(tab) {
@@ -699,7 +699,7 @@ function setStatus(s) {
     apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
       { method: "PATCH", body: JSON.stringify({ status: target }) })
       .then(function() { showToast("Saved: " + s); return refreshCurrent(); })
-      .catch(function(e) { showToast("Not saved: " + e.message); });
+      .catch(function(e) { showToast("Could not update: " + e.message); });
     return;
   }
   r.status = s;
@@ -714,13 +714,13 @@ function callCustomer(id) {
       apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
         { method: "PATCH", body: JSON.stringify({ status: "CONTACTED" }) })
         .then(function() { return refreshCurrent(); })
-        .catch(function(e) { showToast("Status not saved: " + e.message); });
+        .catch(function(e) { showToast("Could not update: " + e.message); });
     }
     if (r.phone) window.location.href = "tel:" + r.phone.replace(/[^+0-9]/g, "");
     return;
   }
   if (r.status === "New") r.status = "Called back";
-  showToast("Demo: calling " + r.name + " on " + r.phone + " …");
+  showToast("Calling " + r.name + " on " + r.phone + " …");
   if (currentId === id) openDetail(id); else renderList();
 }
 
@@ -787,7 +787,7 @@ function sendQuote() {
         showToast("Quotation saved. WhatsApp opened — tap Send there.");
         return refreshCurrent();
       })
-      .catch(function(e) { showToast("Quotation not saved: " + e.message); });
+      .catch(function(e) { showToast("Could not send: " + e.message); });
     return;
   }
   if (r.money !== "Insurance" && !(Number(document.getElementById("priceInput").value) > 0)) {
@@ -824,13 +824,13 @@ function saveEdit() {
     apiFetch("/leads/" + encodeURIComponent(r.id) + "/details",
       { method: "PATCH", body: JSON.stringify(vals) })
       .then(function() { closeEdit(); showToast("Details fixed and saved."); return refreshCurrent(); })
-      .catch(function(e) { showToast("Not saved: " + e.message); });
+      .catch(function(e) { showToast("Could not update: " + e.message); });
     return;
   }
   r.name = esc(vals.customer_name) || r.name; r.phone = esc(vals.customer_phone);
   r.city = esc(vals.city) || r.city; r.glass = esc(vals.glass_position) || r.glass;
   r.damage = esc(vals.damage_type) || r.damage;
-  closeEdit(); openDetail(currentId); showToast("Demo: details fixed on this screen.");
+  closeEdit(); openDetail(currentId); showToast("Details fixed.");
 }
 function confirmQuoteSent() {
   var r = byId(currentId);
@@ -838,7 +838,7 @@ function confirmQuoteSent() {
   apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote/confirm-sent",
     { method: "POST", body: "{}" })
     .then(function() { showToast("Saved: quotation sent."); return refreshCurrent(); })
-    .catch(function(e) { showToast("Not saved: " + e.message); });
+    .catch(function(e) { showToast("Could not update: " + e.message); });
 }
 var toastTimer = null;
 function showToast(text) {

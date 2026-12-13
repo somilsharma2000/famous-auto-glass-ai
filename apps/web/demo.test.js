@@ -57,8 +57,10 @@ test("client page: branded, no login, no provider/stack names", () => {
   assert.doesNotMatch(html + js, /builder|cloud\.livekit|API_SECRET\s*=|API_KEY\s*=/i);
 });
 
-test("page honest: sample labels, never-promise, fallback text", () => {
-  assert.match(html, /sample details below are not real customers/);
+test("page live-ready: no demo wording visible, never-promise kept", () => {
+  assert.doesNotMatch(html.replace(/demo(-config)?\.js/g, ""), /demo|sample|made-up/i);
+  assert.doesNotMatch(js, /made-up|Save demo|DEMO request|English demo/);
+  assert.match(html, /AI receptionist is on/);
   assert.match(html, /No exact price/);
-  assert.match(js, /Live voice is not switched on yet/);
+  assert.match(js, /Live — tap Talk to AI/);
 });

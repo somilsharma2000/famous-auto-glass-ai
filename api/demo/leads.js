@@ -76,7 +76,7 @@ async function handler(req, res) {
       const leads = rows.map((r) => { try { return JSON.parse(r); } catch { return null; } })
         .filter((l) => l && Date.parse(l.expires_at) > now);
       return send(res, 200, { leads, storage: "shared-demo-store" });
-    } catch { return send(res, 502, { error: "demo store unavailable" }); }
+    } catch { return send(res, 502, { error: "Request service unavailable" }); }
   }
   if (req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
@@ -85,11 +85,11 @@ async function handler(req, res) {
   const ip = String((req.headers && req.headers["x-forwarded-for"]) || "unknown").split(",")[0].trim();
   const now = Date.now();
   const recent = (hits.get(ip) || []).filter((t) => now - t < 3600e3);
-  if (recent.length >= 10) return send(res, 429, { error: "demo limit reached, try later" });
+  if (recent.length >= 10) return send(res, 429, { error: "Please try again in a little while" });
   recent.push(now); hits.set(ip, recent);
 
   const lead = validateLead(await readBody(req), now);
-  if (!lead) return send(res, 422, { error: "name and glass needed; phone must look real-length (use made-up details)" });
+  if (!lead) return send(res, 422, { error: "Name, glass and a valid phone number are needed" });
   if (!env) return send(res, 200, { saved: false, storage: "browser-only", lead,
     note: "Shared demo store not switched on. Saved in this browser only." });
   try {
@@ -97,7 +97,7 @@ async function handler(req, res) {
     await redis(env, ["LTRIM", KEY, 0, MAX_LEADS - 1]);
     await redis(env, ["EXPIRE", KEY, Math.floor(TTL_MS / 1000)]);
     return send(res, 201, { saved: true, storage: "shared-demo-store", lead });
-  } catch { return send(res, 502, { saved: false, error: "demo store unavailable" }); }
+  } catch { return send(res, 502, { saved: false, error: "Request service unavailable" }); }
 }
 module.exports = handler;
 module.exports.validateLead = validateLead;

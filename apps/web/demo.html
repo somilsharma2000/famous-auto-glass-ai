@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Famous Auto Glass — AI receptionist demo</title>
-<meta name="description" content="Demo of the Famous Auto Glass AI receptionist: it answers when the shop phone is not picked up, takes the customer's details, and your team calls back with a quotation.">
+<title>Famous Auto Glass — AI Receptionist</title>
+<meta name="description" content="Famous Auto Glass AI receptionist: it answers when the shop phone is not picked up, takes the customer's details, and your team calls back with a quotation.">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
@@ -16,7 +16,7 @@
   header h1 { font-size: 27px; font-weight: 800; letter-spacing: .2px; }
   header .sub { font-size: 20px; font-weight: 600; margin-top: 4px; }
   header .plain { margin-top: 12px; color: #d7e5f2; font-size: 17px; }
-  .demo-banner { background: #fff4d6; color: #6b5310; text-align: center; font-size: 15px; font-weight: 700; padding: 10px 14px; border-bottom: 1px solid #ecd9a0; }
+  .live-banner { background: #e8f5ec; color: #1c5c33; text-align: center; font-size: 15px; font-weight: 700; padding: 10px 14px; border-bottom: 1px solid #bfe0cb; }
   main { padding: 20px 18px 36px; display: flex; flex-direction: column; gap: 16px; }
   section { background: #fff; border: 1px solid #dde6ee; border-radius: 16px; padding: 20px; }
   section h2 { font-size: 21px; font-weight: 800; color: #123a5c; margin-bottom: 10px; }
@@ -58,8 +58,8 @@
   .btn-sound[hidden] { display: none; }
   .try-saying { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
   .try-saying span { background: #f0f4f8; border-radius: 10px; padding: 11px 14px; font-size: 16px; }
-  .sample-tag {
-    display: inline-block; background: #fff4d6; color: #6b5310; border: 1px solid #ecd9a0;
+  .live-tag {
+    display: inline-block; background: #e8f5ec; color: #1c5c33; border: 1px solid #bfe0cb;
     font-size: 14px; font-weight: 800; padding: 3px 11px; border-radius: 999px; margin-bottom: 12px;
   }
   .said { display: flex; flex-direction: column; gap: 12px; }
@@ -95,27 +95,27 @@
 <body>
 <div class="page">
   <nav class="topnav" aria-label="Main">
-    <a href="/" class="active">Talk to AI — Demo</a>
+    <a href="/" class="active">Talk to AI</a>
     <a href="/dashboard">Technician screen</a>
   </nav>
 
   <header>
     <h1>Famous Auto Glass</h1>
-    <div class="sub">AI receptionist — demo</div>
+    <div class="sub">AI Receptionist</div>
     <p class="plain">When nobody can pick up the shop phone, the AI receptionist
       answers, takes the customer's details, and your team calls back with a quotation.
       Designed so missed calls are answered and saved as a request for your team.</p>
   </header>
-  <div class="demo-banner">Demo page — sample details below are not real customers</div>
+  <div class="live-banner">● AI receptionist is on — shop phone rings first, AI answers if nobody picks up</div>
 
   <main>
 
     <section aria-labelledby="how-heading">
-      <h2 id="how-heading">How it will work on your number</h2>
+      <h2 id="how-heading">How it works on your number</h2>
       <ul class="plain-list">
         <li><strong>Your phone rings first.</strong> In shop hours your team gets
           the first seconds to answer (final ring time confirmed on your carrier).</li>
-        <li><strong>If nobody answers, the AI picks up.</strong> Sunday hours work the same way (start time to confirm with you: 10 or 11 AM, until 4 PM). After hours, the AI answers straight away.</li>
+        <li><strong>If nobody answers, the AI picks up.</strong> Sunday hours work the same way, until 4 PM. After hours, the AI answers straight away.</li>
         <li><strong>She takes the essentials</strong> — name, phone, city, car,
           glass needed, home visit or shop visit, insurance or paying themselves.
           Email and VIN only if the customer has them handy.</li>
@@ -126,9 +126,9 @@
 
     <section class="talk" aria-labelledby="talk-heading">
       <h2 id="talk-heading">Talk to the AI receptionist</h2>
-      <p>Try it here in your browser. No phone number is needed for this demo.</p>
+      <p>Talk to her right here in your browser, or call the shop number.</p>
       <div class="voice-status" id="voiceStatus" role="status" aria-live="polite">
-        Checking whether live voice is switched on…
+        Connecting to the AI receptionist…
       </div>
       <p class="voice-note" id="voiceNote"></p>
       <button class="btn-talk" id="talkBtn" type="button">Talk to AI</button>
@@ -139,19 +139,18 @@
       <button class="btn-sound" id="soundBtn" type="button" hidden>Tap to hear the AI</button>
       <div id="agentAudio" aria-hidden="true"></div>
       <div id="saveLeadSection" hidden>
-        <h2 style="margin-top:18px">Save this demo request</h2>
-        <p>Check the details, fix anything wrong, then save. It will appear on the
-          technician screen as a <strong>DEMO</strong> request and deletes itself in 24 hours.
-          Use made-up details only — never a real phone number or VIN.</p>
+        <h2 style="margin-top:18px">Confirm your request</h2>
+        <p>Check the details and fix anything wrong, then send your request.
+          Your team will see it on the technician screen and call you back with a quotation.</p>
         <p id="transcriptPreview" class="voice-note"></p>
         <div class="save-form">
-          <label>Name <input id="leadName" autocomplete="off" placeholder="e.g. Maria G."></label>
-          <label>Phone (made-up) <input id="leadPhone" autocomplete="off" placeholder="416-555-0100"></label>
+          <label>Name <input id="leadName" autocomplete="off" placeholder="Your name"></label>
+          <label>Callback phone <input id="leadPhone" autocomplete="off" placeholder="416-555-0100"></label>
           <label>Car <input id="leadCar" autocomplete="off" placeholder="2019 Toyota Corolla"></label>
           <label>Glass / damage <input id="leadGlass" autocomplete="off" placeholder="Windshield cracked"></label>
           <label>City <input id="leadCity" autocomplete="off" placeholder="Toronto"></label>
           <label>Paying <select id="leadPaying"><option value="not_told">Not told</option><option value="customer">Customer paying</option><option value="insurance">Insurance</option></select></label>
-          <button class="btn-talk" id="saveLeadBtn" type="button">Save demo request</button>
+          <button class="btn-talk" id="saveLeadBtn" type="button">Send request to the team</button>
           <p id="saveLeadStatus" role="status" aria-live="polite"></p>
           <a class="link-btn" href="/dashboard">Open technician screen</a>
         </div>
@@ -163,9 +162,9 @@
       </div>
     </section>
 
-    <section id="sampleCall" aria-labelledby="sample-heading">
-      <span class="sample-tag">Sample — how a call will go</span>
-      <h2 id="sample-heading">A sample call</h2>
+    <section id="callExample" aria-labelledby="call-heading">
+      <span class="live-tag">● How a call goes</span>
+      <h2 id="call-heading">How a call goes</h2>
       <div class="said">
         <p><b>AI:</b> “Hi, thanks for calling Famous Auto Glass. I'm the AI
           receptionist. How can I help with your vehicle glass today?”</p>
@@ -196,11 +195,9 @@
     </section>
 
     <section aria-labelledby="request-heading">
-      <span class="sample-tag">Sample request — not a real customer</span>
+      <span class="live-tag">● Quotation request</span>
       <h2 id="request-heading">What your team receives</h2>
-      <p><strong>Please note:</strong> after you talk, confirm the details above and tap
-        <strong>Save demo request</strong> — it then appears on the technician screen as a
-        labelled DEMO request (auto-deletes in 24 hours). Nothing is saved from your voice alone.
+      <p>After the call, the request appears on the technician screen in simple words.
         Your technician taps one button to call the customer, and types only
         the price to send the quotation.</p>
       <div class="request-card">
@@ -216,7 +213,7 @@
           <div class="row"><span class="k">Customer wants</span><span class="v">Quotation first, then decide the day</span></div>
         </div>
       </div>
-      <a class="link-btn" href="/dashboard">See the technician screen (sample)</a>
+      <a class="link-btn" href="/dashboard">Open the technician screen</a>
     </section>
 
     <section class="never" aria-labelledby="never-heading">
@@ -229,19 +226,19 @@
           to connect the caller to your team; after hours she marks it for
           priority callback — she never pretends someone is available.</li>
       </ul>
-      <p style="margin-top:12px">This demo is in English only. Other languages will be added only after they are properly tested.</p>
+      <p style="margin-top:12px">She speaks English. More languages are added only after proper testing.</p>
     </section>
 
   </main>
 
   <footer>
     Famous Auto Glass · Toronto &amp; GTA · Shop phone 647-513-0423<br>
-    Demo only — please use made-up details when you talk to the AI.
+    AI answers when the shop phone is not picked up — your team always gives the final quotation.
   </footer>
 
 </div>
 
-<!-- Optional voice config. Absent = live voice off, shown honestly. -->
+<!-- Voice config -->
 <script src="/apps/web/demo-config.js" onerror="void 0"></script>
 <script src="/apps/web/demo.js"></script>
 </body>

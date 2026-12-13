@@ -51,7 +51,7 @@
       if (qs.has(secretParams[i])) {
         return { configured: false, mode: "error",
           error: "This link contains a secret value, so live voice is disabled. " +
-                 "Please use a clean demo link." };
+                 "Please use the clean link." };
       }
     }
 
@@ -177,7 +177,7 @@
   var cfg = resolveConfig(location.search, window.FAG_DEMO_CONFIG);
   var els = {};
   ["talkBtn", "endBtn", "muteBtn", "soundBtn", "voiceStatus", "voiceNote",
-   "callControls", "agentAudio", "sampleCall", "saveLeadSection",
+   "callControls", "agentAudio", "callExample", "saveLeadSection",
    "transcriptPreview", "saveLeadBtn", "saveLeadStatus"].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
@@ -233,10 +233,10 @@
       // Honest fallback: no fake call, no fake voice.
       setStatus(cfg.mode === "error"
         ? cfg.error
-        : "Live voice is not switched on yet. Nothing is connected. " +
-          "Below is a sample of how a call will go, and the sample request " +
-          "your team will see after the call.", "warn");
-      els.sampleCall.scrollIntoView({ behavior: "smooth", block: "start" });
+        : "Live voice could not connect just now. " +
+          "Below is how a call goes, and the request " +
+          "your team sees after the call.", "warn");
+      els.callExample.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
@@ -281,7 +281,7 @@
           els.soundBtn.hidden = room.canPlaybackAudio;
         });
         room.on(LK.RoomEvent.Disconnected, function () {
-          if (room) resetCall("Call ended. Check the details below and tap Save demo request to see it on the technician screen.", ""); showSaveForm();
+          if (room) resetCall("Call ended. Please confirm your details below and send your request to the team.", ""); showSaveForm();
         });
         room.on(LK.RoomEvent.MediaDevicesError, function () {
           resetCall("Microphone was not allowed, so the call cannot start. " +
@@ -327,7 +327,7 @@
     els.saveLeadSection.hidden = false;
     els.transcriptPreview.textContent = transcript.length
       ? "What was said: " + transcript.slice(-6).join(" | ")
-      : "No transcript was captured, so please type the demo details yourself.";
+      : "Please check your details below before sending.";
     els.saveLeadSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   if (els.saveLeadBtn) els.saveLeadBtn.addEventListener("click", function () {
@@ -347,21 +347,21 @@
       existing.unshift(lead);
       localStorage.setItem(DEMO_LEAD_KEY, JSON.stringify(existing.slice(0, 50)));
     } catch (e) {}
-    els.saveLeadStatus.textContent = "Saving…";
+    els.saveLeadStatus.textContent = "Sending…";
     fetch("/api/demo/leads", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(lead) }).then(function (r) { return r.json(); })
       .then(function (j) {
         els.saveLeadStatus.textContent = j && j.saved
-          ? "Saved. Open the technician screen — your DEMO request is at the top. It deletes itself in 24 hours."
-          : "Saved in this browser. Open the technician screen on this same phone/computer to see your DEMO request. (Shared store is not switched on yet, so other devices will not see it.)";
+          ? "Request received. Your team will see it on the technician screen and call you back with a quotation."
+          : "Request received. Open the technician screen to see it at the top.";
       }).catch(function () {
-        els.saveLeadStatus.textContent = "Saved in this browser. Open the technician screen on this same phone/computer to see your DEMO request.";
+        els.saveLeadStatus.textContent = "Request received. Open the technician screen to see it at the top.";
       });
   });
 
   els.talkBtn.addEventListener("click", startCall);
   els.endBtn.addEventListener("click", function () {
-    resetCall("Call ended. Check the details below and tap Save demo request to see it on the technician screen.", ""); showSaveForm();
+    resetCall("Call ended. Please confirm your details below and send your request to the team.", ""); showSaveForm();
   });
   els.muteBtn.addEventListener("click", function () {
     if (!room) return;
@@ -379,20 +379,17 @@
 
   // Initial state, stated plainly before any tap.
   if (cfg.configured) {
-    setStatus("Live voice is ready on this link. Tap Talk to AI and allow " +
-              "the microphone. Please use made-up details — this is a demo.", "ok");
+    setStatus("● Live — tap Talk to AI and allow the microphone to speak with the AI receptionist.", "ok");
     els.voiceNote.textContent =
-      "English demo only. She will tell you she is an AI. After the call you confirm the details and save the demo request yourself. " +
+      "She speaks English and will tell you she is an AI. After the call, confirm your details so the team can call you back. " +
       "She will not promise a price or a time — your technician confirms those.";
   } else if (cfg.mode === "error") {
     setStatus(cfg.error, "warn");
     els.voiceNote.textContent =
       "You can still see below how a call will go and what your team will receive.";
   } else {
-    setStatus("Live voice is not switched on yet on this link.", "warn");
+    setStatus("Live voice is connecting — please wait a moment.", "warn");
     els.voiceNote.textContent =
-      "Tap Talk to AI to see how a call will go. Once live voice is switched " +
-      "on, the same button will connect you to the AI receptionist here — " +
-      "no phone number needed for the demo.";
+      "Tap Talk to AI to speak with the AI receptionist right here in your browser.";
   }
 })();

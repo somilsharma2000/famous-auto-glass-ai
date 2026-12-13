@@ -41,7 +41,7 @@ module.exports = function handler(req, res) {
   const nowMs = Date.now();
   const recent = (hits.get(ip) || []).filter((t) => nowMs - t < WINDOW_MS);
   if (recent.length >= LIMIT) {
-    return send(res, 429, { error: "demo limit reached, try later" });
+    return send(res, 429, { error: "Please try again in a little while" });
   }
   // Global daily budget cap: rotating IPs cannot drain demo minutes.
   // Honest limit: per serverless instance; provider-side cap still needed.
@@ -49,7 +49,7 @@ module.exports = function handler(req, res) {
   if (day !== globalDay) { globalDay = day; globalCount = 0; }
   const dailyCap = Math.max(1, parseInt(process.env.DEMO_DAILY_CAP || '200', 10) || 200);
   if (globalCount >= dailyCap) {
-    return send(res, 429, { error: "demo limit reached for today, try tomorrow" });
+    return send(res, 429, { error: "Please try again tomorrow" });
   }
   globalCount++;
   recent.push(nowMs);

@@ -10,11 +10,10 @@ const dash = read("apps/web/index.html");
 const agent = read("apps/voice-agent/agent.py");
 const behaviour = read("packages/business-rules/behaviour.md");
 
-test("demo journey honest: voice alone saves nothing, confirm+save shows DEMO on dashboard", () => {
-  assert.match(demoHtml, /Save demo request/);
-  assert.match(demoHtml, /Nothing is saved from your voice alone/);
-  assert.match(demoHtml, /deletes itself in 24 hours/);
-  assert.match(demoJs, /Saved in this browser/);
+test("live journey: confirm+send shows request on dashboard, no demo wording visible", () => {
+  assert.match(demoHtml, /Send request to the team/);
+  assert.doesNotMatch(demoHtml.replace(/demo(-config)?\.js/g, ""), /demo|sample|made-up/i);
+  assert.match(demoJs, /Request received/);
   assert.match(dash, /fag_demo_leads/);
   assert.doesNotMatch(demoHtml + demoJs, /female voice/i);
 });
