@@ -74,6 +74,13 @@
   .row:last-child { border-bottom: none; }
   .row .k { color: #5b6b7a; }
   .row .v { font-weight: 700; text-align: right; }
+  .trust-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  .trust-chip{background:#eef2f6;border:1px solid #d5e0ea;color:#33506b;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:800}
+  .steps{display:flex;flex-direction:column;gap:14px}
+  .step-row{display:flex;gap:14px;align-items:flex-start}
+  .step-num{flex:0 0 38px;height:38px;border-radius:50%;background:#123a5c;color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center}
+  .emergency{background:#fdf1f0;border:1px solid #f0d2cf;color:#8c2b25;border-radius:12px;padding:12px 14px;font-weight:800;margin-top:14px}
+  .vin-help{color:#5b6b7a;font-size:15px}
   .never { background: #fdf1f0; border-color: #f0d2cf; }
   .never h2 { color: #8c2b25; }
   .link-btn {
@@ -112,16 +119,11 @@
 
     <section aria-labelledby="how-heading">
       <h2 id="how-heading">How it works on your number</h2>
-      <ul class="plain-list">
-        <li><strong>Your phone rings first.</strong> In shop hours your team gets
-          the first seconds to answer (final ring time confirmed on your carrier).</li>
-        <li><strong>If nobody answers, the AI picks up.</strong> Sunday hours work the same way, until 4 PM. After hours, the AI answers straight away.</li>
-        <li><strong>She takes the essentials</strong> — name, phone, city, car,
-          glass needed, home visit or shop visit, insurance or paying themselves.
-          Email and VIN only if the customer has them handy.</li>
-        <li><strong>Your team gets the request in simple words</strong> and calls the
-          customer back with the quotation. The price is always yours to give.</li>
-      </ul>
+      <div class="steps">
+        <div class="step-row"><div class="step-num">1</div><p><strong>Your phone rings first.</strong> In shop hours your team gets the first seconds to answer (final ring time confirmed on your carrier). Sunday hours work the same way, until 4 PM. After hours, the AI answers straight away.</p></div>
+        <div class="step-row"><div class="step-num">2</div><p><strong>If nobody answers, the AI picks up</strong> and takes the essentials — name, phone, city, car, glass needed, home visit or shop visit, insurance or paying themselves. Email and VIN only if the customer has them handy.</p></div>
+        <div class="step-row"><div class="step-num">3</div><p><strong>Your team gets the request in simple words</strong> on the technician screen and calls the customer back with the quotation. The price is always yours to give.</p></div>
+      </div>
     </section>
 
     <section class="talk" aria-labelledby="talk-heading">
@@ -148,6 +150,7 @@
           <label>Callback phone <input id="leadPhone" autocomplete="off" placeholder="416-555-0100"></label>
           <label>Car <input id="leadCar" autocomplete="off" placeholder="2019 Toyota Corolla"></label>
           <label>Glass / damage <input id="leadGlass" autocomplete="off" placeholder="Windshield cracked"></label>
+          <p class="vin-help">VIN helps the technician quote the right glass. It is 17 characters, on the dashboard or driver door — only if you have it handy, the team can confirm it later.</p>
           <label>City <input id="leadCity" autocomplete="off" placeholder="Toronto"></label>
           <label>Paying <select id="leadPaying"><option value="not_told">Not told</option><option value="customer">Customer paying</option><option value="insurance">Insurance</option></select></label>
           <button class="btn-talk" id="saveLeadBtn" type="button">Send request to the team</button>
@@ -160,6 +163,12 @@
         <span>Or: “Someone broke my car window last night.”</span>
         <span>Or ask: “How much will it cost?” — she will not guess a price.</span>
       </div>
+      <div class="trust-chips">
+        <span class="trust-chip">✓ Call not recorded</span>
+        <span class="trust-chip">✓ Details read back to you</span>
+        <span class="trust-chip">✓ Technician confirms the price</span>
+      </div>
+      <p class="emergency">If anyone is injured or in immediate danger, please call 911 first.</p>
     </section>
 
     <section id="callExample" aria-labelledby="call-heading">
@@ -205,6 +214,7 @@
         <div class="car">2019 Toyota Corolla — Windshield cracked</div>
         <div class="where">Toronto, near Danforth Ave &amp; Victoria Park Ave · Come to customer</div>
         <span class="pill">● New</span>
+        <div class="trust-chips" style="justify-content:flex-start"><span class="trust-chip">✓ Not recorded</span><span class="trust-chip">✓ Read back</span><span class="trust-chip">✓ Technician confirms price</span></div>
         <div style="margin-top:12px">
           <div class="row"><span class="k">Phone</span><span class="v">416-555-0184 ✓ read back on the call</span></div>
           <div class="row"><span class="k">VIN</span><span class="v">Not given — technician to confirm</span></div>

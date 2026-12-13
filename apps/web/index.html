@@ -125,6 +125,20 @@
   .topnav a { flex:1; text-align:center; text-decoration:none; font-weight:800; font-size:17px; padding:13px 8px; border-radius:12px; color:#d7e5f2; border:2px solid rgba(255,255,255,.35); }
   .topnav a.active { background:#fff; color:#123a5c; border-color:#fff; }
   button:focus-visible,a:focus-visible{outline:3px solid #7fb2dd;outline-offset:2px}
+  .controls{padding:10px 14px 0;display:flex;flex-direction:column;gap:10px}
+  .search{width:100%;padding:14px;border:2px solid #c9d6e2;border-radius:12px;font-size:17px;font-family:inherit;background:#fff}
+  .pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stage{background:#fff;border:2px solid #c9d6e2;border-radius:12px;padding:10px 4px;text-align:center;cursor:pointer;font-family:inherit}
+  .stage b{display:block;font-size:22px;color:#123a5c}.stage span{font-size:14px;font-weight:800;color:#5b6b7a}
+  .stage.active{border-color:#123a5c;background:#dcecfb}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .filter{border:2px solid #c9d6e2;background:#fff;color:#33506b;border-radius:999px;padding:9px 14px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+  .filter.active{background:#123a5c;border-color:#123a5c;color:#fff}
+  .filter.urgent-filter.active{background:#b3261e;border-color:#b3261e}
+  .next-step{margin-top:12px;background:#eef5ee;border:1px solid #cfe3cf;border-radius:10px;padding:10px 12px;font-weight:800;color:#245c33}
+  .assigned{color:#5b6b7a;font-size:15px;margin-top:6px;font-weight:700}
+  .trust-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .trust-chip{background:#eef2f6;border:1px solid #d5e0ea;color:#33506b;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800}
 </style>
 </head>
 <body>
@@ -149,6 +163,11 @@
       <button class="tab" data-tab="all" onclick="setTab('all')">All</button>
       <button class="tab" data-tab="reports" onclick="setTab('reports')">Reports</button>
       <button class="tab" data-tab="team" onclick="setTab('team')">Team</button>
+    </div>
+    <div class="controls" id="listControls">
+      <input class="search" id="searchBox" type="search" placeholder="Search name, phone, car, city…" aria-label="Search calls" oninput="onSearch(this.value)">
+      <div class="pipeline" id="pipeline" aria-label="Job pipeline"></div>
+      <div class="filters" id="filters" aria-label="Quick filters"></div>
     </div>
     <div class="list" id="cardList"></div>
   </div>
@@ -209,7 +228,7 @@
 var requests = [
   {
     id: 1, urgent: "car broken into", night: false, today: true, time: "9:42 PM",
-    name: "Harpreet S.", car: "2021 Honda CR-V", glass: "Driver door glass broken",
+    name: "Harpreet S.", assignedTo: "", car: "2021 Honda CR-V", glass: "Driver door glass broken",
     city: "Brampton", intersection: "Queen St & Dixie Rd", place: "Come to customer",
     money: "Insurance", status: "New",
     summary: "Car was broken into last night. Driver door glass is fully broken. Car is at home in Brampton and cannot be left like this. Paying through insurance.",
@@ -232,7 +251,7 @@ var requests = [
   },
   {
     id: 2, urgent: "", night: true, today: true, time: "2:15 AM",
-    name: "Maria G.", car: "2019 Toyota Corolla", glass: "Windshield cracked",
+    name: "Maria G.", assignedTo: "", car: "2019 Toyota Corolla", glass: "Windshield cracked",
     city: "Toronto", intersection: "Danforth Ave & Victoria Park Ave", place: "Come to customer",
     money: "Customer paying herself", status: "New",
     summary: "Stone hit the windshield, long crack. Car at home in Toronto. Wants quotation first, then will decide the day. Paying herself.",
@@ -253,7 +272,7 @@ var requests = [
   },
   {
     id: 3, urgent: "", night: false, today: true, time: "11:05 AM",
-    name: "Gurpreet K.", car: "2022 Hyundai Elantra", glass: "Windshield cracked",
+    name: "Gurpreet K.", assignedTo: "Raj", car: "2022 Hyundai Elantra", glass: "Windshield cracked",
     city: "Mississauga", intersection: "Hurontario St & Eglinton Ave", place: "Come to customer",
     money: "Insurance", status: "New",
     summary: "Stone hit the windshield on the highway. Long crack on the driver side. Wants it done tomorrow morning at her office in Mississauga. Paying through insurance.",
@@ -276,7 +295,7 @@ var requests = [
   },
   {
     id: 4, urgent: "", night: false, today: true, time: "10:30 AM",
-    name: "David L.", car: "2022 Ford F-150", glass: "Windshield chip",
+    name: "David L.", assignedTo: "Raj", car: "2022 Ford F-150", glass: "Windshield chip",
     city: "Vaughan", intersection: "", place: "Customer will come to shop",
     money: "Customer paying", status: "Quotation sent",
     summary: "Small chip on the windshield, smaller than a coin. Wants repair if possible. Will come to the shop on Saturday.",
@@ -296,7 +315,7 @@ var requests = [
   },
   {
     id: 5, urgent: "", night: false, today: true, time: "8:50 AM",
-    name: "Simran P.", car: "2020 Nissan Rogue", glass: "Side window broken",
+    name: "Simran P.", assignedTo: "Sam", car: "2020 Nissan Rogue", glass: "Side window broken",
     city: "Brampton", intersection: "Bovaird Dr & Kennedy Rd", place: "Come to customer",
     money: "Customer paying herself", status: "Job booked",
     summary: "Rear side window broken. Quotation accepted. Job booked for today evening at home in Brampton.",
@@ -315,7 +334,7 @@ var requests = [
   },
   {
     id: 6, urgent: "", night: false, today: false, time: "Yesterday 6:20 PM",
-    name: "Ahmed R.", car: "2018 Honda Civic", glass: "Windshield replaced",
+    name: "Ahmed R.", assignedTo: "Sam", car: "2018 Honda Civic", glass: "Windshield replaced",
     city: "North York", intersection: "Yonge St & Finch Ave", place: "Come to customer",
     money: "Insurance", status: "Done",
     summary: "Windshield replaced yesterday at customer's home. Job finished. Insurance paperwork sent.",
@@ -381,7 +400,7 @@ function mapLead(l) {
     id: l.id, apiStatus: l.status, urgent: urgent, night: false, today: today,
     time: today ? created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
                 : created.toLocaleDateString(),
-    name: esc(l.customer_name || "Name not told"), car: esc(car), glass: esc(glass),
+    name: esc(l.customer_name || "Name not told"), assignedTo: esc(l.assigned_to || l.assigned_name || ""), car: esc(car), glass: esc(glass),
     city: esc(l.city || "City not told"), intersection: esc(l.nearest_intersection || ""),
     place: l.mobile_service === true ? "Come to customer" : l.mobile_service === false ? "Customer will come to shop" : "Place not told yet",
     money: l.paying === "insurance" ? "Insurance" : l.paying === "customer_himself" ? "Customer paying" : "Paying not asked yet",
@@ -422,7 +441,7 @@ function mapDemoLead(l) {
   return { id: esc(l.id), demoLead: true, sortKey: Date.parse(l.created_at) || 0,
     urgent: "", night: false, today: created.toDateString() === new Date().toDateString(),
     time: "New · " + created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}),
-    name: esc(l.name), car: esc(l.car || "Car not told"),
+    name: esc(l.name), assignedTo: "", car: esc(l.car || "Car not told"),
     glass: esc(l.glass), city: esc(l.city || "City not told"), intersection: "",
     place: "Place not told yet",
     money: l.paying === "insurance" ? "Insurance" : l.paying === "customer" ? "Customer paying" : "Paying not asked yet",
@@ -482,10 +501,54 @@ function refreshCurrent() {
 
 var statuses = ["New", "Called back", "Quotation sent", "Job booked", "Done"];
 var currentTab = "new";
+var currentFilter = "all";
+var currentStage = "all";
+var searchQuery = "";
 var currentId = null;
 
 function byId(id) { return requests.find(function(r) { return r.id === id; }); }
 function pillClass(s) { return "pill " + s.split(" ")[0]; }
+
+function pipelineStage(r) {
+  if (r.status === "Quotation sent") return "Quoted";
+  if (r.status === "Job booked") return "Booked";
+  if (r.status === "Done" || r.status === "Cancelled" || r.status === "Customer said no") return "Done";
+  return "New";
+}
+function nextStep(r) {
+  if (r.urgent && r.status === "New") return "Next step: Call now — urgent";
+  if (r.night && r.status === "New") return "Next step: Call back this morning";
+  if (r.status === "New") return "Next step: Call customer and confirm details";
+  if (r.status === "Called back" || r.status === "Quotation pending") return "Next step: Send the quotation";
+  if (r.status === "Quotation sent") return "Next step: Follow up — ask if ready to book";
+  if (r.status === "Job booked") return "Next step: Confirm the time and do the job";
+  if (r.status === "Done") return "Next step: Nothing — job done";
+  return "Next step: Call customer";
+}
+function isFollowUp(r) {
+  return r.status === "Called back" || r.status === "Quotation sent" ||
+    r.status === "Quotation pending" || r.status === "Check needed" ||
+    r.status === "Could not reach" || (r.night && r.status === "New");
+}
+function onSearch(v) { searchQuery = String(v || "").trim().toLowerCase(); renderList(); }
+function setFilter(f) { currentFilter = f; renderList(); }
+function setStage(st) { currentStage = (currentStage === st ? "all" : st); if (currentStage !== "all") setTabKeep("all"); renderList(); }
+function setTabKeep(tab) { currentTab = tab; document.querySelectorAll(".tab").forEach(function(t){ t.classList.toggle("active", t.getAttribute("data-tab") === tab); }); }
+function renderControls() {
+  var stages = ["New", "Quoted", "Booked", "Done"];
+  document.getElementById("pipeline").innerHTML = stages.map(function(st) {
+    var n = requests.filter(function(r){ return pipelineStage(r) === st; }).length;
+    return '<button class="stage' + (currentStage === st ? " active" : "") + '" onclick="setStage(\'' + st + '\')"><b>' + n + '</b><span>' + st + '</span></button>';
+  }).join("");
+  var defs = [["all","All"],["urgent","🔴 Urgent"],["followup","Follow-up"],["unassigned","Unassigned"]];
+  document.getElementById("filters").innerHTML = defs.map(function(d) {
+    var n = d[0] === "all" ? requests.length
+      : d[0] === "urgent" ? requests.filter(function(r){return r.urgent && r.status !== "Done";}).length
+      : d[0] === "followup" ? requests.filter(isFollowUp).length
+      : requests.filter(function(r){return !r.assignedTo && r.status !== "Done";}).length;
+    return '<button class="filter' + (d[0] === "urgent" ? " urgent-filter" : "") + (currentFilter === d[0] ? " active" : "") + '" onclick="setFilter(\'' + d[0] + '\')">' + d[1] + ' (' + n + ')</button>';
+  }).join("");
+}
 
 function renderCounts() {
   var newCount = requests.filter(function(r) { return r.status === "New"; }).length;
@@ -495,12 +558,20 @@ function renderCounts() {
     "Today: " + todayCount + " calls · " + newCount + " new quotation requests" +
     (urgentCount ? " · " + urgentCount + " urgent" : "");
   document.querySelector('[data-tab="new"]').textContent = "New (" + newCount + ")";
+  renderControls();
 }
 
 function visibleRequests() {
   var list = requests.slice();
   if (currentTab === "new") list = list.filter(function(r) { return r.status === "New"; });
   if (currentTab === "today") list = list.filter(function(r) { return r.today && r.status !== "Done"; });
+  if (currentStage !== "all") list = list.filter(function(r) { return pipelineStage(r) === currentStage; });
+  if (currentFilter === "urgent") list = list.filter(function(r) { return r.urgent && r.status !== "Done"; });
+  if (currentFilter === "followup") list = list.filter(isFollowUp);
+  if (currentFilter === "unassigned") list = list.filter(function(r) { return !r.assignedTo && r.status !== "Done"; });
+  if (searchQuery) list = list.filter(function(r) {
+    return [r.name, r.phone, r.car, r.glass, r.city, r.status, r.assignedTo].join(" ").toLowerCase().indexOf(searchQuery) !== -1;
+  });
   list.sort(function(a, b) {
     var au = (a.urgent && a.status === "New") ? 0 : 1;
     var bu = (b.urgent && b.status === "New") ? 0 : 1;
@@ -529,6 +600,8 @@ function renderList() {
       '<div class="where">' + where + '</div>' +
       '<div class="money">' + r.money + '</div>' +
       '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span>' +
+      '<div class="assigned">' + (r.assignedTo ? "Assigned to " + r.assignedTo : "Not assigned yet") + '</div>' +
+      '<div class="next-step">' + nextStep(r) + '</div>' +
       '<div class="card-buttons">' +
         '<button class="btn-call" onclick="event.stopPropagation(); callCustomer(' + JSON.stringify(r.id) + ')">📞 Call customer</button>' +
         '<button class="btn-plain" onclick="event.stopPropagation(); openDetail(' + JSON.stringify(r.id) + ')">See details ›</button>' +
@@ -588,6 +661,7 @@ function setTab(tab) {
   document.querySelectorAll(".tab").forEach(function(t) {
     t.classList.toggle("active", t.getAttribute("data-tab") === tab);
   });
+  document.getElementById("listControls").style.display = (tab === "reports" || tab === "team") ? "none" : "flex";
   if (tab === "reports") { renderCounts(); renderReports(); return; }
   if (tab === "team") { renderCounts(); renderTeam(); return; }
   renderList();
@@ -604,7 +678,7 @@ function openDetail(id) {
   var vinHtml;
   if (r.vinLabel === "ok") vinHtml = r.vin + ' <span class="ok">✓ Customer confirmed it</span>';
   else if (r.vinLabel === "check") vinHtml = r.vin + ' <span class="check">⚠ Please check this VIN</span>';
-  else vinHtml = '<span class="check">VIN not given — ask if you need it</span>';
+  else vinHtml = '<span class="check">VIN not given — ask if you need it</span><div class="call-note">VIN is 17 characters, on the dashboard or driver door. It helps quote the right glass.</div>';
   var emailHtml = r.email + (r.emailLabel === "ok"
     ? ' <span class="ok">✓ confirmed</span>'
     : ' <span class="check">⚠ please check spelling</span>');
@@ -620,7 +694,10 @@ function openDetail(id) {
 
   document.getElementById("detailBody").innerHTML =
     '<div class="block"><div class="summary">' + r.summary + '</div>' +
-      '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span></div>' +
+      '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span>' +
+      '<div class="assigned">' + (r.assignedTo ? "Assigned to " + r.assignedTo : "Not assigned yet") + '</div>' +
+      '<div class="next-step">' + nextStep(r) + '</div>' +
+      '<div class="trust-chips"><span class="trust-chip">✓ Call not recorded</span><span class="trust-chip">✓ Phone read back</span><span class="trust-chip">✓ Technician confirms price</span></div></div>' +
 
     '<div class="block"><button class="btn-wa" onclick="forwardWhatsApp()">Forward on WhatsApp</button>' +
       '<button class="said-btn" onclick="openEdit()">Fix details ›</button>' +

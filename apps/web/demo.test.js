@@ -64,3 +64,20 @@ test("page live-ready: no demo wording visible, never-promise kept", () => {
   assert.match(html, /No exact price/);
   assert.match(js, /Live — tap Talk to AI/);
 });
+
+const dash = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+test("adopted: pipeline, filters, search, one next step per card", () => {
+  for (const x of ["New", "Quoted", "Booked", "Done", "Urgent", "Follow-up", "Unassigned",
+    "Search name, phone, car, city", "pipelineStage", "nextStep", "isFollowUp", "onSearch", "setFilter", "setStage"])
+    assert.ok(dash.includes(x), x);
+  assert.match(dash, /Next step: Call now/);
+  assert.match(dash, /Not assigned yet/);
+});
+test("adopted: trust chips, VIN helper, 911 line, 3-step how it works", () => {
+  for (const x of ["Call not recorded", "Details read back", "Technician confirms the price",
+    "17 characters, on the dashboard or driver door", "call 911 first",
+    "Your phone rings first", "the AI picks up", "calls the customer back with the quotation"])
+    assert.ok(html.includes(x), x);
+  assert.match(dash, /Technician confirms price/);
+  assert.doesNotMatch(dash, /livekit|openai|twilio|telnyx|elevenlabs/i);
+});
