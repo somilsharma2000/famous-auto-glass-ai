@@ -81,3 +81,12 @@ test("adopted: trust chips, VIN helper, 911 line, 3-step how it works", () => {
   assert.match(dash, /Technician confirms price/);
   assert.doesNotMatch(dash, /livekit|openai|twilio|telnyx|elevenlabs/i);
 });
+test("premium black/orange glass theme, sticky nav, big talk button", () => {
+  for (const page of [html, dash]) {
+    assert.match(page, /Premium black\/orange glass theme/);
+    assert.match(page, /backdrop-filter:blur/);
+    assert.match(page, /position:sticky/);
+    assert.match(page, /#ff8a1e|#f06400/);
+  }
+  assert.match(html, /\.btn-talk\{[^}]*font-size:25px/);
+});
