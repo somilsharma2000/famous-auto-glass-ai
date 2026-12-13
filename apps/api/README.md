@@ -1,4 +1,4 @@
-# API (Phase 3 — local backend built, NOT hosted)
+# API (local backend built, NOT hosted — status: docs/PHASE-CONTINUITY.md)
 
 Node, zero dependencies. Storage: `node:sqlite` locally, mirroring
 `database/schema.sql` (Postgres design for production, tenant_id + RLS-ready).
@@ -6,7 +6,7 @@ Node, zero dependencies. Storage: `node:sqlite` locally, mirroring
 ## Run locally
 ```
 API_TOKEN=<your-token> node apps/api/server.js   # http://localhost:8787
-node --test apps/api/server.test.js              # 10/10 pass (2026-12-13)
+npm test   # full suite from repo root
 ```
 Server refuses to start without API_TOKEN. No token is stored in this repo.
 

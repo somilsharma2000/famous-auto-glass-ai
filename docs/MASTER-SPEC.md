@@ -1,7 +1,7 @@
 # Famous Auto Glass — Master Specification (consolidated)
 
 Source: founder-pasted master spec 2026-12-12 (23 sections) + founder direct rulings same day.
-This file is the single consolidated spec. Research detail in research/01–07. Rules in RULES.md.
+This file is the single consolidated spec. Research detail in workspace research/01–08 (outside repo). Rules in RULES.md.
 
 ## P0 audit corrections (2026-12-13, override below where conflict)
 - PostgreSQL FINAL authoritative DB; D1 rejected, no second primary.

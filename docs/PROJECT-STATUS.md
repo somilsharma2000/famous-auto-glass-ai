@@ -1,5 +1,9 @@
 # PROJECT STATUS — Famous Auto Glass AI Voice Agent
 
+> **SUPERSEDED SNAPSHOT (cleanup 2026-12-13):** percentages/counts below are
+> historical. Current truth: `docs/PHASE-CONTINUITY.md` +
+> `docs/MASTER-PRODUCTION-AUDIT.md`. Do not quote % from this file.
+
 Updated: 2026-12-13. Verified against repo files + tests run this day, not summaries.
 Founder constraint: **no card, no KYC, no money from founder. Demo free. Client pays on his own ID/card after demo.**
 Stage: **Demo/Prototype only. Not ready for real customer calls.**

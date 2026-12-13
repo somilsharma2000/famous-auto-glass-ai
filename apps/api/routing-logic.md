@@ -1,7 +1,7 @@
 # Famous Auto Glass — Routing Logic
 
 Demo v2, 2026-12-12. Code: `routing.js`. Status: NOT tested on a live
-Twilio account yet. Rules: `../RULES.md`, `../MASTER-SPEC.md`.
+Twilio account yet. Rules: `../../docs/RULES.md`, `../../docs/MASTER-SPEC.md`.
 
 ## The rule in simple words
 

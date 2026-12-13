@@ -8,13 +8,13 @@ English first, then Punjabi/Hindi/French/Spanish auto-detect.
 collects details → technician gets card + alert → types only price, sends quotation → job booked → done.
 AI never promises price, insurance coverage, or a confirmed slot. Recording OFF by default.
 
-**Live demo:** https://famous-auto-glass-ai.vercel.app (technician screen, sample data labelled demo)
+**One link:** https://famous-auto-glass-ai-gamma.vercel.app/ (Talk to AI | Technician screen | Admin, no login)
 
 ## Structure
 ```
-apps/web/            Technician/admin dashboard (demo index.html)
+apps/web/            Talk page (demo.html) + Technician screen (index.html) + Admin (admin.html)
 apps/api/            Business APIs + routing.js (human-first 10s)
-apps/voice-agent/    OSS voice loop + LiveKit agent skeleton (agent.py, guards 8/8)
+apps/voice-agent/    LiveKit agent (agent.py) + historical OSS loop evidence
 packages/business-rules/  AI brain: rules.md, behaviour.md, business-knowledge.md
 packages/contracts/  Shared schemas (lead-schema.json)
 database/            PostgreSQL FINAL authoritative DB (D1 rejected); schema.sql
@@ -32,7 +32,7 @@ infrastructure/      Local / Staging / Production separation
 | 0 Discovery & audit | Website audit, form fields, platform research | ✅ Done |
 | 1 Product & governance | Rules, behaviour, knowledge, benchmarks | 🟡 Drafted, freeze pending |
 | 2 Technical foundation | GitHub repo, CI, environments | 🟡 Public repo https://github.com/somilsharma2000/famous-auto-glass-ai ; CI file push blocked (workflow permission) |
-| 3 Backend & data | Auth, customers/leads/quotes/jobs, notifications | 🟡 Local backend: atomic transaction, webhook ledger, outbox, tenant isolation, roles; backend 10/10 + P0 audit 6/6 + E2E 15/15 pass; NOT hosted |
+| 3 Backend & data | Auth, customers/leads/quotes/jobs, notifications | 🟡 Local backend: atomic transaction, webhook ledger, outbox, tenant isolation, roles; local test suite + E2E 15/15 pass (see docs/PHASE-CONTINUITY.md for current counts); NOT hosted |
 | 4 Live voice agent | Loop 2.80s, streaming first-audio base 2.19s/tiny 1.42s; LiveKit skeleton; telephony/LLM pending | 🟡 Partial, latency target NOT met |
 | 5 Dashboard | Demo live; API-wired locally (real leads via ?api=), login/roles hosted pending | 🟡 Partial |
 | 6 Quality & security | 360 test calls, permission/load/recovery tests | ⬜ Not run |

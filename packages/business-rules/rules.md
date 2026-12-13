@@ -10,7 +10,7 @@ Locked by founder, 2026-12-12. Always follow.
 
 ## Call rules (Toronto time)
 - Mon–Sat 8 AM–10 PM: human phone rings first for 10 seconds; if unanswered, AI answers.
-- Sunday 10 AM–4 PM: human first 10 seconds; after 4 PM AI answers.
+- Sunday 10 AM–4 PM: human first 10 seconds; after 4 PM AI answers. (Start 10 vs website 11 — client confirm pending; do not state as confirmed to client.)
 - After 10 PM: AI answers directly.
 - Founder accepted AI greeting at 11–15 seconds (2026-12-12) — exact 11.0s is not required, work must happen.
 - Staff phone voicemail must stay off, otherwise voicemail answers before AI.
