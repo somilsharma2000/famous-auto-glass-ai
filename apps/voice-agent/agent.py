@@ -20,7 +20,33 @@ GREETING_AFTER_HOURS = ("Thanks for calling Famous Auto Glass. I'm the AI assist
                         "The shop is closed right now, but I can take all your details "
                         "and the team will call you back in the morning. First — is "
                         "your car safe to drive, or is this urgent?")
-SHORT_ACKS = ["Got it.", "Thanks, noted.", "Okay."]  # speak ack first, then think (latency design)
+# Speak a short ack first while the LLM thinks (latency design), and ROTATE:
+# the same ack every turn is a top robot tell (founder feedback 2026-12-13).
+SHORT_ACKS = ["Got it.", "Okay, thanks.", "Perfect.", "No problem.",
+              "That helps, thanks.", "Alright."]
+THINKING_FILLERS = ["Let me just note that down."]  # max ~2x per call
+
+def next_ack(index: int, previous: str = "") -> str:
+    """Rotate acknowledgements; never repeat the previous one back-to-back."""
+    ack = SHORT_ACKS[index % len(SHORT_ACKS)]
+    if ack == previous:
+        ack = SHORT_ACKS[(index + 1) % len(SHORT_ACKS)]
+    return ack
+
+def turn_handling_config() -> dict:
+    """Human-feel timing (LiveKit docs, turn-taking tuning, checked
+    2026-12-13): endpointing min 0.45s feels responsive without cutting
+    callers mid-thought; max 3.0s gives room to read a phone/VIN aloud;
+    interruption needs 0.35s of real speech so a cough/backchannel does
+    not kill the agent mid-sentence, false interruptions resume;
+    preemptive generation starts the LLM before the turn is confirmed
+    (biggest perceived-latency win). NOT live-proven yet."""
+    return {
+        "endpointing": {"mode": "dynamic", "min_delay": 0.45, "max_delay": 3.0},
+        "interruption": {"enabled": True, "min_duration": 0.35,
+                         "min_words": 1, "resume_false_interruption": True},
+        "preemptive_generation": {"enabled": True},
+    }
 
 NEVER_PROMISE = [
     r"\$\s?\d", r"\b\d+\s?(dollars|cad)\b", r"free of charge", r"no charge",
@@ -224,7 +250,15 @@ def agent_instructions() -> str:
     return (load_brain() + "\n\nENGLISH ONLY for now (founder ruling): if the "
             "caller uses another language, reply in simple English, record the "
             "language preference + phone for callback, never fake fluency. "
-            "Short replies, ONE question at a time, never re-ask known fields. "
+            "HUMAN FEEL: max 2 short sentences (~25 words) per turn, then "
+            "stop. Contractions always. Acknowledge before each question "
+            "and vary it (Got it / Okay thanks / Perfect / No problem), "
+            "never the same ack twice in a row. Mirror the caller's words "
+            "briefly. Banned robot phrases: Certainly, Absolutely, As an "
+            "AI, I understand your frustration, kindly provide, your "
+            "request has been noted. If interrupted, stop, do not resume "
+            "the cut sentence, answer what they said. Caller mm-hmm/yeah "
+            "is not a yes. ONE question at a time, never re-ask known fields. "
             "Collect in order, skipping known: name, phone (read back digit by "
             "digit), vehicle year/make/model, glass + damage, features only if "
             "windshield (camera/rain/heated/HUD), city + nearest intersection, "
@@ -279,7 +313,13 @@ def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cove
                         "saved, ask the caller to call 647-513-0423 in shop "
                         "hours. Do NOT promise a callback.")
             return "Saved. Tell the caller the technician will confirm and send a quotation."
+    try:  # newer livekit-agents: nested turn_handling options
+        from livekit.agents import TurnHandlingOptions
+        turn_kw = {"turn_handling": TurnHandlingOptions(**turn_handling_config())}
+    except Exception:  # older SDK without it: defaults, still functional
+        turn_kw = {}
     session = AgentSession(
+        **turn_kw,
         vad=silero.VAD.load(),
         stt=openai.STT(language="en"),
         llm=openai.LLM(model=os.environ.get("LLM_MODEL", "gpt-4o-mini")),

@@ -20,7 +20,7 @@ test("demo journey honest: voice alone saves nothing, confirm+save shows DEMO on
 });
 
 test("sample call: phone asked + read back before car, summary close", () => {
-  const iPhone = demoHtml.indexOf("best phone number");
+  const iPhone = demoHtml.indexOf("best number to call you back");
   const iCar = demoHtml.indexOf("Which car is it");
   assert.ok(iPhone > 0 && iPhone < iCar);
   assert.match(demoHtml, /Did I get everything right/);

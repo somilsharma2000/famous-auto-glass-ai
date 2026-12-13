@@ -150,5 +150,40 @@ class LeadFields(unittest.TestCase):
                     post_lead(dict(bad))
 
 
+
+
+class HumanFeel(unittest.TestCase):
+    def test_ack_rotation_never_repeats(self):
+        from agent import SHORT_ACKS, next_ack
+        prev = ""
+        for i in range(20):
+            ack = next_ack(i, prev)
+            self.assertIn(ack, SHORT_ACKS)
+            self.assertNotEqual(ack, prev)
+            prev = ack
+        self.assertGreaterEqual(len(SHORT_ACKS), 5)
+
+    def test_turn_handling_config_values(self):
+        from agent import turn_handling_config
+        cfg = turn_handling_config()
+        self.assertEqual(cfg["endpointing"]["min_delay"], 0.45)
+        self.assertGreaterEqual(cfg["endpointing"]["max_delay"], 2.5)
+        self.assertTrue(cfg["interruption"]["enabled"])
+        self.assertTrue(cfg["interruption"]["resume_false_interruption"])
+        self.assertTrue(cfg["preemptive_generation"]["enabled"])
+
+    def test_instructions_carry_human_feel(self):
+        from agent import agent_instructions
+        text = agent_instructions()
+        for needle in ("HUMAN FEEL", "2 short sentences", "Contractions",
+                       "never the same ack twice", "robot phrases"):
+            self.assertIn(needle, text)
+
+    def test_acks_pass_never_promise_guard(self):
+        from agent import SHORT_ACKS, THINKING_FILLERS
+        for line in SHORT_ACKS + THINKING_FILLERS:
+            self.assertTrue(guard_reply(line)[0], line)
+
+
 if __name__ == "__main__":
     unittest.main()
