@@ -380,3 +380,13 @@ lead saved 100% controlled, barge-in ≤400ms ≥95%, latency p50/p95 above.
 - Frontend no-build licences: https://findoss.dev/en/categories/ui · https://dwhagar.github.io/spakr/research/web-layer.html
 - Playwright/axe licences: https://www.abilityowl.dev/blog/accessibility-checks-in-development · https://studylistsvault.com/QA-OpenSourceTesting
 - Prior local research: docs/research-08-requirements-opensource.md, docs/VOICE-TUNING.md, docs/PROJECT-STATUS.md, docs/BACKEND.md, apps/voice-agent/PIPELINE.md
+
+## Talk reliability addendum (2026-12-13)
+Founder: Talk button spun forever, no voice. Root cause in our page, not framework:
+room.connect / mic / library load had NO timeout; agent-wait only warned.
+Fixed: parallel token+library, preload, 10-15s step timeouts, 20s agent-join
+auto-reset with Try again. Framework switch NOT justified yet.
+Alternative if LiveKit path keeps failing measured tests: Pipecat
+(github.com/pipecat-ai/pipecat, BSD-2-Clause verified 2026-12-13, Daily/community,
+transport-agnostic incl. LiveKit/WebSocket/SIP) vs LiveKit Agents (Apache-2.0).
+Switch trigger: repeated agent-join failures on founder retest after timeout fix.

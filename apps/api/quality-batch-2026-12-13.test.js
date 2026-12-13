@@ -24,7 +24,7 @@ test('team summary masks VIN, plain urgency', () => {
 test('demo: one question at a time, Sunday unconfirmed, VIN mentioned', () => {
   assert.doesNotMatch(demo, /What is your name, and which car/);
   assert.doesNotMatch(demo, /Sunday 10 AM to 4 PM works/);
-  assert.match(demo, /Sunday hours work the same way, until 4 PM/);
+  assert.doesNotMatch(demo, /Sunday/); // excess info removed, founder ruling
   assert.match(demo, /VIN/);
   assert.doesNotMatch(demo, /person can always\s+take over/);
   assert.doesNotMatch(demo, /No customer call is lost/);

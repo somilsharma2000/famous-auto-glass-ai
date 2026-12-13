@@ -18,11 +18,8 @@ test("live journey: confirm+send shows request on dashboard, no demo wording vis
   assert.doesNotMatch(demoHtml + demoJs, /female voice/i);
 });
 
-test("sample call: phone asked + read back before car, summary close", () => {
-  const iPhone = demoHtml.indexOf("best number to call you back");
-  const iCar = demoHtml.indexOf("Which car is it");
-  assert.ok(iPhone > 0 && iPhone < iCar);
-  assert.match(demoHtml, /Did I get everything right/);
+test("simplified page: no sample call section (founder ruling)", () => {
+  assert.doesNotMatch(demoHtml, /How a call goes|Maria G/);
 });
 
 test("dashboard samples obey rules: no busy/another-call, no exact 10s, recording off", () => {

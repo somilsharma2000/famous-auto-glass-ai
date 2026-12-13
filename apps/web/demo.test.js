@@ -61,7 +61,7 @@ test("page live-ready: no demo wording visible, never-promise kept", () => {
   assert.doesNotMatch(html.replace(/demo(-config)?\.js/g, ""), /demo|sample|made-up/i);
   assert.doesNotMatch(js, /made-up|Save demo|DEMO request|English demo/);
   assert.match(html, /AI receptionist is on/);
-  assert.match(html, /No exact price/);
+  assert.match(html, /Technician\s+always confirms the price|always confirms the price/);
   assert.match(js, /Live — tap Talk to AI/);
 });
 
@@ -73,11 +73,12 @@ test("adopted: pipeline, filters, search, one next step per card", () => {
   assert.match(dash, /Next step: Call now/);
   assert.match(dash, /Not assigned yet/);
 });
-test("adopted: trust chips, VIN helper, 911 line, 3-step how it works", () => {
-  for (const x of ["Call not recorded", "Details read back", "Technician confirms the price",
-    "17 characters, on the dashboard or driver door", "call 911 first",
-    "Your phone rings first", "the AI picks up", "calls the customer back with the quotation"])
+test("simplified: one Talk screen, VIN helper, 911, no excess sections", () => {
+  for (const x of ["17 characters, on the dashboard or driver door", "call 911 first",
+    "Talk to AI", "Technician screen", "Admin"])
     assert.ok(html.includes(x), x);
+  for (const x of ["How a call goes", "What the AI", "Maria G", "Try saying"])
+    assert.ok(!html.includes(x), x);
   assert.match(dash, /Technician confirms price/);
   assert.doesNotMatch(dash, /livekit|openai|twilio|telnyx|elevenlabs/i);
 });
@@ -90,4 +91,11 @@ test("client brand tokens: red glass cards, floating pill nav, pill buttons", ()
     assert.doesNotMatch(page, /#ff8a1e|#f06400|black\/orange/);
   }
   assert.match(html, /\.btn-talk\{[^}]*border-radius:999px[^}]*font-size:25px/);
+});
+
+test("talk reliability: withTimeout rejects, never spins forever", async () => {
+  await assert.rejects(() => demo.withTimeout(new Promise(() => {}), 20, "connection"), /timed out/);
+  assert.equal(await demo.withTimeout(Promise.resolve(7), 1000, "x"), 7);
+  assert.match(js, /AGENT_WAIT_MS = 20000/);
+  assert.match(js, /Try again — Talk to AI/);
 });

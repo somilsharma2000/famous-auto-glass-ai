@@ -8,7 +8,13 @@
   "use strict";
 
   var VOICE_LIB = "https://cdn.jsdelivr.net/npm/" + "live" + "kit-client/dist/" + "live" + "kit-client.umd.min.js";
-  var AGENT_WAIT_MS = 30000; // cold starts can take 10-20s; then we say so
+  var AGENT_WAIT_MS = 20000; // agent must join+audio within 20s, else reset+retry
+  var CONNECT_MS = 15000, LIB_MS = 10000, MIC_MS = 15000;
+  function withTimeout(promise, ms, label) {
+    return Promise.race([promise, new Promise(function (_, rej) {
+      setTimeout(function () { rej(new Error(label + " timed out")); }, ms);
+    })]);
+  }
 
   /* ---------------- pure helpers (unit-tested in demo.test.js) ---------------- */
 
@@ -167,7 +173,8 @@
     normalizeTokenResponse: normalizeTokenResponse,
     requestToken: requestToken,
     validTokenEndpoint: validTokenEndpoint,
-    validVoiceUrl: validVoiceUrl
+    validVoiceUrl: validVoiceUrl,
+    withTimeout: withTimeout
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
@@ -177,7 +184,7 @@
   var cfg = resolveConfig(location.search, window.FAG_DEMO_CONFIG);
   var els = {};
   ["talkBtn", "endBtn", "muteBtn", "soundBtn", "voiceStatus", "voiceNote",
-   "callControls", "agentAudio", "callExample", "saveLeadSection",
+   "callControls", "agentAudio", "saveLeadSection",
    "transcriptPreview", "saveLeadBtn", "saveLeadStatus",
    "talkBar", "talkBarBtn", "talkSection"].forEach(function (id) {
     els[id] = document.getElementById(id);
@@ -246,12 +253,8 @@
 
     if (!cfg.configured) {
       // Honest fallback: no fake call, no fake voice.
-      setStatus(cfg.mode === "error"
-        ? cfg.error
-        : "Live voice could not connect just now. " +
-          "Below is how a call goes, and the request " +
-          "your team sees after the call.", "warn");
-      els.callExample.scrollIntoView({ behavior: "smooth", block: "start" });
+      setStatus(cfg.mode === "error" ? cfg.error
+        : "Live voice is not available right now. Please call the shop.", "warn");
       return;
     }
 
@@ -260,10 +263,9 @@
     syncTalkBar();
     setStatus("Connecting… your browser will ask for microphone permission.", "");
 
-    requestToken(cfg)
-      .then(function (conn) {
-        return loadVoiceLib().then(function (LK) { return { LK: LK, conn: conn }; });
-      })
+    setStatus("Connecting… (step 1 of 3)", "");
+    Promise.all([requestToken(cfg), withTimeout(loadVoiceLib(), LIB_MS, "voice library")])
+      .then(function (r) { return { conn: r[0], LK: r[1] }; })
       .then(function (x) {
         var LK = x.LK;
         room = new LK.Room({ adaptiveStream: true, dynacast: true });
@@ -304,9 +306,11 @@
                     "Please allow the microphone and try again.", "warn");
         });
 
-        return room.connect(x.conn.url, x.conn.token, { autoSubscribe: true })
+        setStatus("Connecting… (step 2 of 3)", "");
+        return withTimeout(room.connect(x.conn.url, x.conn.token, { autoSubscribe: true }), CONNECT_MS, "connection")
           .then(function () {
-            return room.localParticipant.setMicrophoneEnabled(true);
+            setStatus("Allow the microphone… (step 3 of 3)", "");
+            return withTimeout(room.localParticipant.setMicrophoneEnabled(true), MIC_MS, "microphone");
           })
           .then(function () {
             busy = false;
@@ -315,14 +319,9 @@
             setStatus("Connected. Waiting for the AI receptionist to join — " +
                       "this can take a few seconds.", "");
             agentWaitTimer = setTimeout(function () {
-              setStatus(agentJoined
-                ? "The AI receptionist joined, but her voice has not come " +
-                  "through yet. Please wait a little, or end the call and " +
-                  "try again."
-                : "You are connected, but the AI receptionist has not " +
-                  "joined yet. She may still be starting, or the agent " +
-                  "may not be running. Please wait a little, or end " +
-                  "the call and try again.", "warn");
+              resetCall("The AI receptionist did not join in time. " +
+                "Tap Talk to AI to try again.", "warn");
+              els.talkBtn.textContent = "Try again — Talk to AI";
             }, AGENT_WAIT_MS);
           });
       })
@@ -334,7 +333,8 @@
           : "Could not connect to live voice just now. Nothing is connected. " +
             "Please try again in a moment.";
         els.talkBtn.disabled = false;
-        resetCall(friendly, "warn");
+        resetCall(friendly + " Tap the button to try again.", "warn");
+        els.talkBtn.textContent = "Try again — Talk to AI";
       });
   }
 
@@ -413,6 +413,7 @@
     if (room) { try { room.disconnect(); } catch (e) {} }
   });
 
+  if (cfg.configured) { setTimeout(function () { loadVoiceLib().catch(function () {}); }, 800); }
   // Initial state, stated plainly before any tap.
   if (cfg.configured) {
     setStatus("● Live — tap Talk to AI and allow the microphone to speak with the AI receptionist.", "ok");
@@ -422,7 +423,7 @@
   } else if (cfg.mode === "error") {
     setStatus(cfg.error, "warn");
     els.voiceNote.textContent =
-      "You can still see below how a call will go and what your team will receive.";
+      "Please call the shop number below.";
   } else {
     setStatus("Live voice is connecting — please wait a moment.", "warn");
     els.voiceNote.textContent =
