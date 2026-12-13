@@ -48,6 +48,7 @@ const optStr = (v, max) => v === undefined || v === null || str(v, max);
 
 function openDb(path) {
   const db = new DatabaseSync(path || ':memory:');
+  try { db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;'); } catch {}
   db.exec(`
     CREATE TABLE IF NOT EXISTS customers (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
@@ -141,6 +142,11 @@ function openDb(path) {
     ['users','email TEXT'],['users','active INTEGER NOT NULL DEFAULT 1']]) {
     try { db.exec(`ALTER TABLE ${tbl} ADD COLUMN ${col}`); } catch {}
   }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_leads_tenant_status_created ON leads(tenant_id,status,created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_leads_tenant_created ON leads(tenant_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_calls_tenant_created ON calls(tenant_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_jobs_tenant_lead ON jobs(tenant_id,lead_id);
+    CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox(status,next_attempt_at);`);
   return db;
 }
 
@@ -627,10 +633,14 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         }
         const status = url.searchParams.get('status');
         const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 100));
+        const offset = Math.min(100000, Math.max(0, parseInt(url.searchParams.get('offset'), 10) || 0));
+        const total = status
+          ? db.prepare('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND status=?').get(auth.tenant_id, status).n
+          : db.prepare('SELECT COUNT(*) n FROM leads WHERE tenant_id=?').get(auth.tenant_id).n;
         const rows = status
-          ? db.prepare('SELECT id FROM leads WHERE tenant_id=? AND status=? ORDER BY created_at DESC LIMIT ?').all(auth.tenant_id, status, limit)
-          : db.prepare('SELECT id FROM leads WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?').all(auth.tenant_id, limit);
-        return send(res, 200, { leads: rows.map((r) => leadRow(db, r.id, auth.tenant_id)) });
+          ? db.prepare('SELECT id FROM leads WHERE tenant_id=? AND status=? ORDER BY created_at DESC LIMIT ? OFFSET ?').all(auth.tenant_id, status, limit, offset)
+          : db.prepare('SELECT id FROM leads WHERE tenant_id=? ORDER BY created_at DESC LIMIT ? OFFSET ?').all(auth.tenant_id, limit, offset);
+        return send(res, 200, { leads: rows.map((r) => leadRow(db, r.id, auth.tenant_id)), total, limit, offset });
       }
 
       const mStatus = path.match(/^\/leads\/([^/]+)\/status$/);
@@ -649,6 +659,11 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         const upd = db.prepare('UPDATE leads SET status=?, updated_at=? WHERE id=? AND tenant_id=? AND status=?')
           .run(b.status, now(), lead.id, auth.tenant_id, lead.status);
         if (!upd.changes) return send(res, 409, { error: 'status changed concurrently, reload' });
+        // F-13: cancelling a lead cancels its open jobs (no phantom booked).
+        if (b.status === 'CANCELLED') {
+          db.prepare("UPDATE jobs SET status='CANCELLED', updated_at=? WHERE tenant_id=? AND lead_id=? AND status<>'CANCELLED'")
+            .run(now(), auth.tenant_id, lead.id);
+        }
         audit(db, auth.tenant_id, auth.user_id, 'lead_status', 'lead', lead.id,
           { from: lead.status, to: b.status });
         return send(res, 200, { lead: leadRow(db, lead.id, auth.tenant_id) });
@@ -847,7 +862,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
       const mDel = path.match(/^\/customers\/([^/]+)$/);
       if (mDel && req.method === 'DELETE') {
         if (!can(auth, 'settings.manage')) return send(res, 403, { error: 'no permission: settings.manage' });
-        const cust = db.prepare('SELECT id FROM customers WHERE id=? AND tenant_id=?').get(mDel[1], auth.tenant_id);
+        const cust = db.prepare('SELECT id, phone FROM customers WHERE id=? AND tenant_id=?').get(mDel[1], auth.tenant_id);
         if (!cust) return send(res, 404, { error: 'customer not found' });
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -858,6 +873,10 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             db.prepare('DELETE FROM quotes WHERE tenant_id=? AND lead_id=?').run(auth.tenant_id, lid);
             db.prepare('DELETE FROM jobs WHERE tenant_id=? AND lead_id=?').run(auth.tenant_id, lid);
           }
+          // F-11: erase call PII too (linked calls + same caller phone).
+          const callIds = db.prepare('SELECT call_id FROM leads WHERE tenant_id=? AND customer_id=? AND call_id IS NOT NULL').all(auth.tenant_id, cust.id).map(r=>r.call_id);
+          for (const cid of callIds) db.prepare('DELETE FROM calls WHERE tenant_id=? AND id=?').run(auth.tenant_id, cid);
+          if (cust.phone) db.prepare('DELETE FROM calls WHERE tenant_id=? AND caller_phone=?').run(auth.tenant_id, cust.phone);
           db.prepare('DELETE FROM leads WHERE tenant_id=? AND customer_id=?').run(auth.tenant_id, cust.id);
           db.prepare('DELETE FROM vehicles WHERE tenant_id=? AND customer_id=?').run(auth.tenant_id, cust.id);
           db.prepare('DELETE FROM customer_activity WHERE tenant_id=? AND customer_id=?').run(auth.tenant_id, cust.id);

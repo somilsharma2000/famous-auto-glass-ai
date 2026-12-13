@@ -15,6 +15,8 @@ const ROLE_DEFAULTS = {
 };
 function permissionsFor(auth) {
   if (!auth) return [];
+  // F-08 Devil: AI role can never be widened by config override.
+  if (auth.role === 'ai') return ['calls.create'];
   if (Array.isArray(auth.permissions)) {
     return auth.permissions.filter((p) => ALL.includes(p));
   }

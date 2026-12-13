@@ -18,7 +18,7 @@ separate, then combined.
 ## Next batch
 Phase 2 local remainder DONE (logging/readiness/SHA). External only:
 hosted PG apply + RLS non-owner run + backup/restore drill.
-Phase 3 backend hardening batch started: body timeout, security headers.
+Phase 3 backend hardening: body timeout, security headers, F-08 AI permission cap, F-13 cancel cascade, F-11 erasure call PII, F-15 WAL/indexes/pagination. Proof node 104 + E2E 15 + voice 15 + QA 21 (2026-12-13). Devil: hosted/carrier proof still BLOCKED, not production.
 Guardian/Devil gate: regression green (102 node + E2E 15 + voice 15 +
 QA 21 on 2026-12-13). Devil notes: /ready is public (booleans only, no
 values); access log records pathname only, never query/body/PII.
