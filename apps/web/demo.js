@@ -247,7 +247,7 @@
           els.soundBtn.hidden = room.canPlaybackAudio;
         });
         room.on(LK.RoomEvent.Disconnected, function () {
-          if (room) resetCall("Call ended. You can tap Talk to AI to try again.", "");
+          if (room) resetCall("Call ended. Demo details were not saved and will not appear on the technician screen. You can tap Talk to AI to try again.", "");
         });
         room.on(LK.RoomEvent.MediaDevicesError, function () {
           resetCall("Microphone was not allowed, so the call cannot start. " +
@@ -290,7 +290,7 @@
 
   els.talkBtn.addEventListener("click", startCall);
   els.endBtn.addEventListener("click", function () {
-    resetCall("Call ended. You can tap Talk to AI to try again.", "");
+    resetCall("Call ended. Demo details were not saved and will not appear on the technician screen. You can tap Talk to AI to try again.", "");
   });
   els.muteBtn.addEventListener("click", function () {
     if (!room) return;
@@ -311,7 +311,7 @@
     setStatus("Live voice is ready on this link. Tap Talk to AI and allow " +
               "the microphone. Please use made-up details — this is a demo.", "ok");
     els.voiceNote.textContent =
-      "English demo with a female voice. She will tell you she is an AI. " +
+      "English demo only. She will tell you she is an AI. Details you say here are not saved. " +
       "She will not promise a price or a time — your technician confirms those.";
   } else if (cfg.mode === "error") {
     setStatus(cfg.error, "warn");

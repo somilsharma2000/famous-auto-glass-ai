@@ -190,11 +190,11 @@
     <div class="sheet">
       <h2>Fix details</h2>
       <div class="hint">Wrong name, number or glass? Fix it here. Simple words only.</div>
-      <div class="price-row"><label>Name</label><input id="editName" type="text"></div>
-      <div class="price-row"><label>Phone</label><input id="editPhone" type="tel"></div>
-      <div class="price-row"><label>City</label><input id="editCity" type="text"></div>
-      <div class="price-row"><label>Glass</label><input id="editGlass" type="text"></div>
-      <div class="price-row"><label>Damage</label><input id="editDamage" type="text"></div>
+      <div class="price-row"><label for="editName">Name</label><input id="editName" type="text"></div>
+      <div class="price-row"><label for="editPhone">Phone</label><input id="editPhone" type="tel"></div>
+      <div class="price-row"><label for="editCity">City</label><input id="editCity" type="text"></div>
+      <div class="price-row"><label for="editGlass">Glass</label><input id="editGlass" type="text"></div>
+      <div class="price-row"><label for="editDamage">Damage</label><input id="editDamage" type="text"></div>
       <div class="sheet-buttons">
         <button class="btn-plain" onclick="closeEdit()">Go back</button>
         <button class="btn-call" onclick="saveEdit()">Save fix</button>
@@ -219,35 +219,35 @@ var requests = [
     when: "As soon as possible today", parking: "",
     insurer: "TD", claim: "Not told",
     phone: "647-555-0123", email: "harpreet.s@gmail.com", emailLabel: "ok", messageOk: "Yes",
-    callNote: "Call came today 9:42 PM · AI picked up after the shop phone rang 10 seconds",
+    callNote: "Call came today 9:42 PM · AI picked up after the shop phone rang first",
     listen: "3 min 20 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is busy, so I picked up.  How can I help?"],
+      ["AI", "Hi, thanks for calling Famous Auto Glass. I am the AI receptionist. How can I help with your vehicle glass today?"],
       ["Customer", "Someone broke into my car last night. The driver side window is fully broken."],
-      ["AI", "Sorry to hear that. I will take your details so the team can call you back with a quotation. What is your name and the car model?"],
+      ["AI", "Sorry to hear that. I will take your details so the team can call you back with a quotation. What is your name?"],
       ["Customer", "Harpreet. 2021 Honda CR-V. I am in Brampton, near Queen and Dixie. Can you come to my home?"],
-      ["AI", "Yes, mobile service is available. Will this be through insurance or are you paying yourself?"],
+      ["AI", "The team will confirm the home visit for your exact location. Will this be through insurance, or are you paying yourself?"],
       ["Customer", "Insurance. TD. I have not made the claim yet."]
     ]
   },
   {
     id: 2, urgent: "", night: true, today: true, time: "2:15 AM",
-    name: "Maria G.", car: "2019 Toyota Corolla", glass: "Back glass broken",
+    name: "Maria G.", car: "2019 Toyota Corolla", glass: "Windshield cracked",
     city: "Toronto", intersection: "Danforth Ave & Victoria Park Ave", place: "Come to customer",
     money: "Customer paying herself", status: "New",
-    summary: "Back glass cracked fully, maybe from cold. Car parked at home in Toronto. Wants price first, then will decide the day.",
-    damage: "Full crack across the back glass",
+    summary: "Stone hit the windshield, long crack. Car at home in Toronto. Wants quotation first, then will decide the day. Paying herself.",
+    damage: "Long crack across the windshield",
     vin: "", vinLabel: "none",
-    features: { camera: "No", rain: "No", heated: "Yes", hud: "No" },
-    when: "Any time this week", parking: "",
+    features: { camera: "Not told", rain: "Not told", heated: "Not told", hud: "Not told" },
+    when: "Quotation first, then decide the day", parking: "",
     insurer: "", claim: "",
     phone: "416-555-0184", email: "maria.g@hotmail.com", emailLabel: "check", messageOk: "Yes",
     callNote: "Night call · AI picked up straight away",
     listen: "2 min 45 sec",
     said: [
       ["AI", "Hello, Famous Auto Glass. I am the AI assistant, picking up after hours.  How can I help?"],
-      ["Customer", "My back glass is cracked fully. It is a 2019 Corolla."],
-      ["AI", "I will take your details and the team will call in the morning with a quotation. Are you paying yourself or through insurance?"],
+      ["Customer", "A stone hit my windshield. There is a long crack."],
+      ["AI", "I will take your details so the team can call you back with a quotation. What is your name?"],
       ["Customer", "Myself. Please tell me the price first."]
     ]
   },
@@ -263,14 +263,14 @@ var requests = [
     when: "Tomorrow morning", parking: "Office parking, ground level",
     insurer: "Intact", claim: "No",
     phone: "905-555-0147", email: "gurpreet.k@gmail.com", emailLabel: "ok", messageOk: "Yes",
-    callNote: "Call came today 11:05 AM · AI picked up after the shop phone rang 10 seconds",
+    callNote: "Call came today 11:05 AM · AI picked up after the shop phone rang first",
     listen: "4 min 05 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is on another call, so I picked up. "],
+      ["AI", "Hi, thanks for calling Famous Auto Glass. I am the AI receptionist. How can I help with your vehicle glass today?"],
       ["Customer", "A stone hit my windshield on the highway. There is a long crack now."],
-      ["AI", "Which car is it, and which city are you in?"],
+      ["AI", "Which car is it — year, make and model?"],
       ["Customer", "2022 Elantra. Mississauga. Can you come to my office tomorrow morning?"],
-      ["AI", "Mobile service is available. The team will confirm the time and quotation. Is this through insurance?"],
+      ["AI", "The team will confirm the visit, time and quotation. Is this through insurance, or are you paying yourself?"],
       ["Customer", "Yes, Intact. I have not started the claim."]
     ]
   },
@@ -286,7 +286,7 @@ var requests = [
     when: "Saturday morning", parking: "",
     insurer: "", claim: "",
     phone: "647-555-0192", email: "david.l@outlook.com", emailLabel: "ok", messageOk: "Yes",
-    callNote: "Call came today 10:30 AM · AI picked up after the shop phone rang 10 seconds",
+    callNote: "Call came today 10:30 AM · AI picked up after the shop phone rang first",
     listen: "2 min 10 sec",
     said: [
       ["AI", "Hello, Famous Auto Glass. I am the AI assistant.  How can I help?"],
@@ -306,7 +306,7 @@ var requests = [
     when: "Today evening", parking: "Driveway",
     insurer: "", claim: "",
     phone: "437-555-0119", email: "simran.p@gmail.com", emailLabel: "ok", messageOk: "Yes",
-    callNote: "Call came today 8:50 AM · Shop phone was answered by the team",
+    callNote: "Call came today 8:50 AM · AI picked up after the shop phone rang first",
     listen: "1 min 55 sec",
     said: [
       ["AI", "Hello, Famous Auto Glass. I am the AI assistant. "],
@@ -325,7 +325,7 @@ var requests = [
     when: "Done yesterday", parking: "",
     insurer: "Aviva", claim: "Yes",
     phone: "647-555-0163", email: "ahmed.r@gmail.com", emailLabel: "ok", messageOk: "Yes",
-    callNote: "Call came yesterday 6:20 PM · AI picked up after the shop phone rang 10 seconds",
+    callNote: "Call came yesterday 6:20 PM · AI picked up after the shop phone rang first",
     listen: "3 min 40 sec",
     said: [
       ["AI", "Hello, Famous Auto Glass. I am the AI assistant. "],
@@ -498,16 +498,18 @@ function renderList() {
 }
 
 
+function plain(x){var d=document.createElement("textarea");d.innerHTML=String(x==null?"":x);return d.value;}
+function waPhone(ph){var d=String(ph||"").replace(/[^0-9]/g,"");if(d.length===10)d="1"+d;return d;}
 function teamSummary(r) {
-  return "*Famous Auto Glass — New customer*\n" + r.summary +
+  return plain("*Famous Auto Glass — New customer*\n" + r.summary +
     "\nName: " + r.name + "\nPhone: " + r.phone + "\nCar: " + r.car +
     "\nGlass: " + r.glass + "\nDamage: " + r.damage +
-    "\nVIN: " + (r.vin || "Not given") + (r.vin ? (r.vinLabel === "ok" ? " (customer confirmed)" : " (PLEASE CHECK)") : "") +
+    "\nVIN: " + (r.vin ? "…" + plain(r.vin).slice(-4) + (r.vinLabel === "ok" ? " (customer confirmed, full VIN on screen)" : " (PLEASE CHECK on screen)") : "Not given") +
     "\nCamera/ADAS: " + r.features.camera + " · Rain sensor: " + r.features.rain +
     " · Heated: " + r.features.heated + " · HUD: " + r.features.hud +
     "\nCity: " + r.city + (r.intersection ? ", near " + r.intersection : "") +
     "\nJob place: " + r.place + "\nPaying: " + r.money +
-    "\nAI did not tell any price. Please make the quotation.";
+    "\nAI did not tell any price. Please make the quotation.");
 }
 function forwardWhatsApp() {
   var r = byId(currentId);
@@ -520,7 +522,7 @@ function renderReports() {
     box.innerHTML = '<div class="report-grid" style="grid-column:1/-1">' +
       b(d.calls_today, "Calls today") + b(d.leads_total, "Total customers") +
       b(d.leads_last_7_days, "Customers last 7 days") + b(d.quotes_recorded, "Quotations made") +
-      b(d.jobs_booked, "Jobs booked") + b(0, "Prices promised by AI") + '</div>';
+      b(d.jobs_booked, "Jobs booked") + b(d.price_promised_by_ai == null ? "—" : d.price_promised_by_ai, "Prices promised by AI") + '</div>';
   };
   if (apiMode) apiFetch("/reports/summary").then(done)
     .catch(function(e) { box.innerHTML = '<div class="empty">Reports: ' + esc(e.message) + '</div>'; });
@@ -627,7 +629,7 @@ function openDetail(id) {
     '</div>' +
 
     '<div class="block">' +
-      '<button class="listen-btn" onclick="listenDemo()">▶ Listen to the call (' + r.listen + ')</button>' +
+      '<button class="listen-btn" onclick="listenDemo()">Call recording is off — no audio saved</button>' +
       '<button class="said-btn" onclick="toggleSaid()">What the customer said ›</button>' +
       '<div class="said" id="saidBox">' +
         (r.said.length ? r.said.map(function(line) { return "<p><b>" + line[0] + ":</b> " + line[1] + "</p>"; }).join("") : "<p>Call words are not saved (recording is off).</p>") +
@@ -684,7 +686,7 @@ function callCustomer(id) {
 }
 
 function listenDemo() {
-  showToast(apiMode ? "Recording is off — no call audio saved." : "Demo: in the real system, the call recording plays here.");
+  showToast("Recording is off — no call audio is saved.");
 }
 
 function toggleSaid() {
@@ -730,7 +732,7 @@ function sendQuote() {
   var r = byId(currentId);
   if (apiMode) {
     var price = document.getElementById("priceInput").value;
-    if (!price) { showToast("Type the price first."); return; }
+    if (!(Number(price) > 0) || Number(price) > 100000) { showToast("Type a correct price first."); return; }
     var send = function() {
       return apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote",
         { method: "POST", body: JSON.stringify({ price_cad: Number(price),
@@ -749,12 +751,12 @@ function sendQuote() {
       .catch(function(e) { showToast("Quotation not saved: " + e.message); });
     return;
   }
-  if (r.money !== "Insurance" && !document.getElementById("priceInput").value) {
-    showToast("Type the price first.");
+  if (r.money !== "Insurance" && !(Number(document.getElementById("priceInput").value) > 0)) {
+    showToast("Type a correct price first.");
     return;
   }
   var msg = document.getElementById("quoteMsg").textContent;
-  window.open("https://wa.me/" + r.phone.replace(/[^0-9]/g, "") + "?text=" + encodeURIComponent(msg), "_blank");
+  window.open("https://wa.me/" + waPhone(r.phone) + "?text=" + encodeURIComponent(msg), "_blank");
   closeQuote();
   if (r.status === "New" || r.status === "Called back") r.status = "Quotation sent";
   openDetail(currentId);

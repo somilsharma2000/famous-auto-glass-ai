@@ -221,10 +221,19 @@ async def guard_stream(chunks):
 # (STT+LLM+TTS default), API_URL/API_TOKEN (backend, role ai).
 # Swap providers via env later; English only this phase.
 def agent_instructions() -> str:
-    return (load_brain() + "\n\nENGLISH ONLY. Short replies, one question at a "
-            "time. Collect: name, phone (read back), email, city, vehicle "
-            "year/make/model, glass + damage, mobile or shop, insurance or "
-            "paying, preferred time. VIN optional. Then call save_lead tool.")
+    return (load_brain() + "\n\nENGLISH ONLY for now (founder ruling): if the "
+            "caller uses another language, reply in simple English, record the "
+            "language preference + phone for callback, never fake fluency. "
+            "Short replies, ONE question at a time, never re-ask known fields. "
+            "Collect in order, skipping known: name, phone (read back digit by "
+            "digit), vehicle year/make/model, glass + damage, features only if "
+            "windshield (camera/rain/heated/HUD), city + nearest intersection, "
+            "mobile or shop, preferred time + urgency, insurance or paying, "
+            "email (spell + read back, only if needed), VIN optional last, "
+            "message permission. Summary read-back, then save_lead. Injury or "
+            "immediate danger: FIRST say call 911 now, never claim emergency "
+            "services were contacted. Never promise price, insurance cover, "
+            "slot, arrival, same-day, warranty, stock, or repair-vs-replace.")
 
 def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cover - needs livekit-agents + keys
     from livekit.agents import Agent, AgentSession, function_tool

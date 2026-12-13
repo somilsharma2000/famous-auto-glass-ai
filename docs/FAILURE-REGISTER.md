@@ -91,3 +91,16 @@ rollback tested · pilot/shadow first. Until then: demo/prototype only.
 | F4 | Demo spend abuse rotating IPs (E7) | Global daily cap DEMO_DAILY_CAP (default 200, per instance) | PARTIAL — provider cap OPEN |
 | F5 | Technician cannot fix wrong name/number/glass | Fix details sheet + PATCH /leads/:id/details, leads.edit, audit, VIN unverified | FIXED-LOCAL + test |
 | F6 | Quote stuck QUOTE_PENDING after WhatsApp send | "I sent it" confirm button + endpoint; never assumed sent | FIXED-LOCAL + test |
+
+## G. Quality batch 3 — 2026-12-13 (Devil + client + technician + customer)
+| # | Failure | Fix | Status |
+|---|---|---|---|
+| G1 | Demo talk data goes nowhere (builder agent free-form, no save endpoint) but page implied request appears on technician screen — client tests, sees nothing, trust lost | Page + call-end status now honest: demo details NOT saved, will NOT appear; sample labelled as real-system example. Real wiring (agent save_lead → hosted backend → dashboard) still OPEN, gates client demo claim | PARTIAL — copy FIXED, wiring OPEN |
+| G2 | Sample call never asked phone yet read it back; order ≠ dialogue-scripts | Phone ask + digit read-back before car, summary close | FIXED + test |
+| G3 | Dashboard samples broke own rules: "team is busy/on another call", 2 questions at once, unconditional mobile service, exact "rang 10 seconds", fake Listen/recording, team-answered note with AI transcript | All sample lines rewritten to rules; Listen = recording off honest | FIXED + test |
+| G4 | Maria sample mismatch demo (windshield) vs dashboard (back glass), same phone | Synced to one story | FIXED + test |
+| G5 | Dashboard WhatsApp forward sent FULL VIN (server masked, dashboard didn't); customer wa.me missing +1; escaped entities in message | VIN …last4, waPhone +1 normalize, plain-text decode | FIXED + test |
+| G6 | Reports UI hard-coded Prices promised = 0 despite server real count | UI uses server field, — if missing | FIXED + test |
+| G7 | behaviour.md Rule 2 said switch to Punjabi/Hindi — contradicts English-only ruling inside same prompt; agent summary omitted features/intersection/911/read-backs/message permission | Rule 2 rewritten English-only; agent_instructions full sync | FIXED + test |
+| G8 | "Female voice" claimed on demo, voice gender unverified (Marin) | Claim removed until founder mic test verifies | FIXED + test |
+| G9 | Quote price 0/negative accepted in demo UI | >0 validation both modes | FIXED-LOCAL |
