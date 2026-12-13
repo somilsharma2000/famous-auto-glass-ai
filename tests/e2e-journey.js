@@ -90,8 +90,8 @@ async function main() {
 
     const quote = await call('POST', `/leads/${leadId}/quote`,
       { price_cad: 420, approved_by: 'technician', sent_via: 'whatsapp' });
-    check('quote saved, status QUOTE_SENT', quote.status === 201 &&
-      quote.json.lead.status === 'QUOTE_SENT' && quote.json.price_cad === 420);
+    check('quote saved, status QUOTE_PENDING (not falsely sent)', quote.status === 201 &&
+      quote.json.lead.status === 'QUOTE_PENDING' && quote.json.price_cad === 420);
 
     const approved = await call('PATCH', `/leads/${leadId}/status`, { status: 'APPROVED' });
     check('QUOTE_SENT -> APPROVED (job booked)', approved.status === 200 &&

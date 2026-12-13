@@ -94,14 +94,15 @@ test('quote: technician price only, validation + approval required', async () =>
   const ok = await call('POST', `/leads/${leadId}/quote`,
     { price_cad: 450, approved_by: 'technician-demo', sent_via: 'whatsapp' });
   assert.equal(ok.status, 201);
-  assert.equal(ok.json.lead.status, 'QUOTE_SENT');
-  // second quote from QUOTE_SENT must be rejected
+  assert.equal(ok.json.lead.status, 'QUOTE_PENDING'); // recorded, not sent (honest delivery)
+  assert.equal(ok.json.delivery, 'recorded_not_sent');
+  // re-quote from QUOTE_PENDING allowed (price correction before send)
   assert.equal((await call('POST', `/leads/${leadId}/quote`,
-    { price_cad: 400, approved_by: 'technician-demo' })).status, 409);
+    { price_cad: 400, approved_by: 'technician-demo' })).status, 201);
 });
 
 test('full lifecycle to CLOSED', async () => {
-  const leads = await call('GET', '/leads?status=QUOTE_SENT');
+  const leads = await call('GET', '/leads?status=QUOTE_PENDING');
   const leadId = leads.json.leads[0].id;
   assert.equal((await call('PATCH', `/leads/${leadId}/status`, { status: 'APPROVED' })).status, 200);
   assert.equal((await call('PATCH', `/leads/${leadId}/status`, { status: 'CLOSED' })).status, 200);

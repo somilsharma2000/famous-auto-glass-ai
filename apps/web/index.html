@@ -307,7 +307,7 @@ var requests = [
    if the API is unreachable we fall back to labelled sample demo. */
 var qs = new URLSearchParams(location.search);
 var API_BASE = (qs.get("api") || "").replace(/\/$/, "");
-var API_TOKEN = qs.get("token") || "";
+var API_TOKEN = qs.get("token") || sessionStorage.getItem("fag_session") || "";
 var apiMode = false;
 
 function esc(x) {
@@ -363,8 +363,23 @@ function mapLead(l) {
     listen: "recording off", said: []
   };
 }
+function showLogin() {
+  var b = document.getElementById("modeBanner");
+  b.innerHTML = 'Login: <input id="loginUser" placeholder="username" style="padding:8px;border-radius:8px;border:1px solid #999"> ' +
+    '<input id="loginPass" type="password" placeholder="password" style="padding:8px;border-radius:8px;border:1px solid #999"> ' +
+    '<button onclick="doLogin()" style="padding:8px 14px;border-radius:8px;font-weight:800">Login</button>';
+}
+function doLogin() {
+  fetch(API_BASE + "/auth/login", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: document.getElementById("loginUser").value,
+      password: document.getElementById("loginPass").value }) })
+    .then(function(r) { return r.json().then(function(j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+    .then(function(j) { API_TOKEN = j.session; sessionStorage.setItem("fag_session", j.session); loadFromApi(); })
+    .catch(function(e) { showToast("Login failed: " + e.message); });
+}
 function loadFromApi() {
   if (!API_BASE) { renderList(); return; }
+  if (!API_TOKEN) { showLogin(); renderList(); return; }
   apiFetch("/leads").then(function(json) {
     apiMode = true;
     requests = (json.leads || []).map(mapLead);
@@ -373,6 +388,7 @@ function loadFromApi() {
     b.style.background = "#dcf3e2"; b.style.color = "#1c6b34";
     renderList();
   }).catch(function(e) {
+    if (/unauthorized/i.test(e.message)) { sessionStorage.removeItem("fag_session"); API_TOKEN = ""; showLogin(); }
     apiMode = false;
     document.getElementById("modeBanner").textContent =
       "Backend not reachable (" + e.message + ") — showing sample demo";
@@ -626,14 +642,14 @@ function sendQuote() {
     var send = function() {
       return apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote",
         { method: "POST", body: JSON.stringify({ price_cad: Number(price),
-          sent_via: "whatsapp" }) });
+          sent_via: (r.email && r.email !== "Not given") ? "email" : "whatsapp" }) });
     };
     var step = (r.apiStatus === "NEW")
       ? apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
           { method: "PATCH", body: JSON.stringify({ status: "CONTACTED" }) }).then(send)
       : send();
     step.then(function() {
-        closeQuote(); showToast("Quotation saved for " + r.name + ". Send the WhatsApp message above.");
+        closeQuote(); showToast("Quotation saved for " + r.name + ". It is sent only when delivery confirms — check status.");
         return refreshCurrent();
       })
       .catch(function(e) { showToast("Quotation not saved: " + e.message); });

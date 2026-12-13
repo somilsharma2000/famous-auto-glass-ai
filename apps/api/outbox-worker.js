@@ -1,0 +1,77 @@
+'use strict';
+/**
+ * Outbox worker — sends queued email alerts/quotes, honestly.
+ * No keys = NO send, rows stay PENDING, result says skipped_no_keys.
+ * Never claim delivered without provider 2xx. VIN never in alert email.
+ * Env: RESEND_API_KEY, ALERT_EMAIL_TO, EMAIL_FROM (verified sender).
+ */
+function emailConfig(env = process.env) {
+  return { apiKey: env.RESEND_API_KEY || '', alertTo: env.ALERT_EMAIL_TO || '',
+    from: env.EMAIL_FROM || '' };
+}
+function leadAlertText(lead) {
+  const urgent = lead.urgency_class && lead.urgency_class !== 'normal'
+    ? ` [${lead.urgency_class}]` : '';
+  return { subject: `New customer${urgent} — Famous Auto Glass`,
+    text: [lead.summary_two_lines || 'New enquiry from AI receptionist.',
+      `Name: ${lead.customer_name || 'not told'}`,
+      `Phone: ${lead.customer_phone || 'not told'}`,
+      `City: ${lead.city || 'not told'}`,
+      'Open the dashboard for full details. AI did not quote any price.'].join('\n') };
+}
+function quoteText(lead, quote) {
+  const price = (quote.price_cents / 100).toFixed(2);
+  const first = (lead.customer_name || 'there').split(' ')[0];
+  if (lead.paying === 'insurance') {
+    return { subject: 'Famous Auto Glass — next step for your glass claim',
+      text: `Hello ${first}, this is Famous Auto Glass. We can help with your vehicle glass and the insurance claim paperwork. Please call us at 647-513-0423 or reply to this email and we will confirm the next step. Thank you.` };
+  }
+  return { subject: 'Famous Auto Glass — your quotation',
+    text: `Hello ${first}, this is Famous Auto Glass. Your quotation is CAD $${price}${quote.tax_note ? ` (${quote.tax_note})` : ''}. Please reply to this email to book a time, or call us at 647-513-0423. Thank you.` };
+}
+async function sendEmail({ to, subject, text }, cfg, fetchFn = fetch) {
+  const r = await fetchFn('https://api.resend.com/emails', {
+    method: 'POST', signal: AbortSignal.timeout(10000),
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.apiKey}` },
+    body: JSON.stringify({ from: cfg.from, to: [to], subject, text }) });
+  if (!r.ok) throw new Error(`email provider HTTP ${r.status}`);
+  return r.json().catch(() => ({}));
+}
+/** Process PENDING outbox rows. sender injectable for tests. */
+async function processOutbox(db, { env = process.env, sender = null, limit = 20 } = {}) {
+  const cfg = emailConfig(env);
+  const rows = db.prepare(
+    "SELECT * FROM outbox WHERE status='PENDING' AND channel='email' ORDER BY created_at LIMIT ?")
+    .all(limit);
+  if (!sender && (!cfg.apiKey || !cfg.from)) {
+    return { sent: 0, failed: 0, skipped_no_keys: rows.length, pending: rows.length };
+  }
+  let sent = 0, failed = 0;
+  for (const row of rows) {
+    const payload = JSON.parse(row.payload || '{}');
+    try {
+      const to = payload.to || cfg.alertTo;
+      if (!to) throw new Error('no recipient configured');
+      const msg = { to, subject: payload.subject, text: payload.text };
+      if (sender) await sender(msg); else await sendEmail(msg, cfg);
+      const t = new Date().toISOString();
+      db.prepare("UPDATE outbox SET status='SENT', attempts=attempts+1, sent_at=?, last_error=NULL WHERE id=?")
+        .run(t, row.id);
+      db.prepare("UPDATE notifications SET status='SENT', attempts=attempts+1, sent_at=? WHERE lead_id=? AND channel='email' AND status='PENDING'")
+        .run(t, row.lead_id);
+      if (row.kind === 'quote_send' && payload.quote_id) {
+        db.prepare("UPDATE quotes SET delivery_status='SENT', sent_at=? WHERE id=?").run(t, payload.quote_id);
+        db.prepare("UPDATE leads SET status='QUOTE_SENT', updated_at=? WHERE id=? AND status='QUOTE_PENDING'")
+          .run(t, row.lead_id);
+      }
+      sent++;
+    } catch (e) {
+      failed++;
+      const attempts = row.attempts + 1;
+      db.prepare('UPDATE outbox SET attempts=?, last_error=?, status=? WHERE id=?')
+        .run(attempts, String(e.message).slice(0, 200), attempts >= 5 ? 'FAILED' : 'PENDING', row.id);
+    }
+  }
+  return { sent, failed, skipped_no_keys: 0 };
+}
+module.exports = { processOutbox, leadAlertText, quoteText, emailConfig, sendEmail };

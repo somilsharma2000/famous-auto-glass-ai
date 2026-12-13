@@ -1,0 +1,9 @@
+{
+  "name": "famous-auto-glass-ai",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node apps/api/server.js",
+    "test": "node --test apps/api/*.test.js && node tests/e2e-journey.js && python3 apps/voice-agent/test_agent_guards.py"
+  }
+}

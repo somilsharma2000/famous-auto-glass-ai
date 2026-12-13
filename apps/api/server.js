@@ -16,11 +16,14 @@
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const routing = require('./routing');
+const { processOutbox, leadAlertText, quoteText } = require('./outbox-worker');
+const authLib = require('./auth');
 
 const LEAD_TRANSITIONS = {
   NEW: ['CONTACTED', 'NEEDS_REVIEW', 'UNREACHABLE', 'DUPLICATE_REVIEW', 'CANCELLED'],
   CONTACTED: ['QUOTE_PENDING', 'UNREACHABLE', 'CANCELLED'],
-  QUOTE_PENDING: ['QUOTE_SENT', 'CANCELLED'],
+  QUOTE_PENDING: ['QUOTE_SENT', 'APPROVED', 'DECLINED', 'CANCELLED'], // manual WhatsApp send then approval
   QUOTE_SENT: ['APPROVED', 'DECLINED'],
   APPROVED: ['CLOSED'],
   DECLINED: ['CLOSED'],
@@ -73,7 +76,7 @@ function openDb(path) {
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
       lead_id TEXT NOT NULL, price_cents INTEGER NOT NULL CHECK (price_cents > 0),
       currency TEXT NOT NULL DEFAULT 'CAD', tax_note TEXT, sent_via TEXT,
-      approved_by TEXT NOT NULL, created_at TEXT NOT NULL);
+      approved_by TEXT NOT NULL, delivery_status TEXT NOT NULL DEFAULT 'RECORDED_NOT_SENT', sent_at TEXT, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS jobs (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
       lead_id TEXT NOT NULL, quote_id TEXT,
@@ -110,6 +113,9 @@ function openDb(path) {
       actor TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL,
       entity_id TEXT, detail TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
   `);
+  for (const col of ["delivery_status TEXT NOT NULL DEFAULT 'RECORDED_NOT_SENT'", 'sent_at TEXT']) {
+    try { db.exec(`ALTER TABLE quotes ADD COLUMN ${col}`); } catch {}
+  }
   return db;
 }
 
@@ -178,7 +184,40 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         return { tenant_id: e.tenant_id, role: e.role, user_id: e.user_id };
       }
     }
-    return null;
+    return authLib.verifySession(given, process.env.SESSION_SECRET || '');
+  }
+  const loginAttempts = new Map(); // ip -> [timestamps], brute-force brake
+
+  routing.setOutcomeRecorder((body, outcome, extra) => {
+    try { audit(db, 'famous-auto-glass', 'telephony', 'call_outcome', 'call',
+      body.CallSid || null, { outcome, ...extra }); } catch {}
+  });
+  async function handleVoice(req, res, path) {
+    const raw = await new Promise((resolve) => { let d = '';
+      req.on('data', (c) => { d += c; if (d.length > 1e6) req.destroy(); });
+      req.on('end', () => resolve(d)); req.on('error', () => resolve('')); });
+    const params = Object.fromEntries(new URLSearchParams(raw));
+    // Twilio signature verify when token configured (required in production).
+    if (process.env.TWILIO_AUTH_TOKEN) {
+      const url = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '') + path;
+      const data = url + Object.keys(params).sort().map((k) => k + params[k]).join('');
+      const expected = crypto.createHmac('sha1', process.env.TWILIO_AUTH_TOKEN)
+        .update(data).digest('base64');
+      const given = req.headers['x-twilio-signature'] || '';
+      if (given.length !== expected.length ||
+          !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {
+        res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('bad signature');
+      }
+    }
+    const shim = { type() { return this; },
+      send(xml) { res.writeHead(200, { 'content-type': 'text/xml' }); res.end(xml); } };
+    const rreq = { body: params };
+    if (path === '/voice/incoming') return routing.handleIncomingCall(rreq, shim);
+    if (path === '/voice/human-result') return routing.handleHumanResult(rreq, shim);
+    if (path === '/voice/human-screen') return routing.handleHumanScreen(rreq, shim);
+    if (path === '/voice/human-screen-result') return routing.handleHumanScreenResult(rreq, shim);
+    if (path === '/voice/ai-result') return routing.handleAiResult(rreq, shim);
+    res.writeHead(404); return res.end();
   }
 
   const server = http.createServer(async (req, res) => {
@@ -193,6 +232,26 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     try {
       if (path === '/health' && req.method === 'GET') {
         return send(res, 200, { ok: true, service: 'famous-auto-glass-api', mode: 'local' });
+      }
+      if (path === '/auth/login' && req.method === 'POST') {
+        const users = authLib.loadUsers();
+        if (!users.length || !process.env.SESSION_SECRET) {
+          return send(res, 503, { error: 'login not configured' });
+        }
+        const ip = req.socket.remoteAddress || 'unknown';
+        const recent = (loginAttempts.get(ip) || []).filter((t) => Date.now() - t < 15 * 60e3);
+        if (recent.length >= 10) return send(res, 429, { error: 'too many login attempts, wait' });
+        const b = await readBody(req);
+        const user = users.find((u) => u.username === b.username);
+        if (!user || !authLib.verifyPassword(String(b.password || ''), user.password_hash)) {
+          recent.push(Date.now()); loginAttempts.set(ip, recent);
+          return send(res, 401, { error: 'wrong username or password' });
+        }
+        return send(res, 200, { session: authLib.signSession(user, process.env.SESSION_SECRET),
+          role: user.role, user_id: user.user_id });
+      }
+      if (path.startsWith('/voice/') && req.method === 'POST') {
+        return handleVoice(req, res, path);
       }
       const auth = authOf(req);
       if (!auth) return send(res, 401, { error: 'unauthorized' });
@@ -299,10 +358,14 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             JSON.stringify(b.missing_fields || []), 0, b.is_demo ? 1 : 0, t, t);
           db.prepare(`INSERT INTO notifications (id,tenant_id,lead_id,channel,status,created_at)
             VALUES (?,?,?,?,'PENDING',?)`).run(id(), T, leadId, 'dashboard', t);
+          const alertMsg = leadAlertText({ summary_two_lines: b.summary_two_lines_plain,
+            customer_name: b.customer_name, customer_phone: b.caller_phone,
+            city: b.city, urgency_class: b.urgency_class });
           db.prepare(`INSERT INTO outbox (id,tenant_id,lead_id,kind,channel,payload,status,created_at)
-            VALUES (?,?,?,'lead_alert','dashboard',?,'PENDING',?)
+            VALUES (?,?,?,'lead_alert','email',?,'PENDING',?)
             ON CONFLICT(tenant_id,lead_id,kind,channel) DO NOTHING`)
-            .run(id(), T, leadId, JSON.stringify({ urgency: b.urgency_class || 'normal' }), t);
+            .run(id(), T, leadId, JSON.stringify({ urgency: b.urgency_class || 'normal',
+              subject: alertMsg.subject, text: alertMsg.text }), t);
           if (!seen) {
             db.prepare(`INSERT INTO webhook_events (id,tenant_id,provider,provider_event_id,event_type,payload_hash,status,created_at)
               VALUES (?,?,?,?,'call_completed',?,'PROCESSED',?)`)
@@ -381,20 +444,40 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           return send(res, 409, { error: `cannot quote from status ${lead.status}` });
         }
         const quoteId = id();
+        let result = 'recorded_not_sent';
         db.exec('BEGIN IMMEDIATE');
         try {
           db.prepare(`INSERT INTO quotes (id,tenant_id,lead_id,price_cents,currency,tax_note,sent_via,approved_by,created_at)
             VALUES (?,?,?,?,?,?,?,?,?)`).run(quoteId, auth.tenant_id, lead.id, Math.round(price * 100),
             'CAD', b.tax_note || null, b.sent_via || null, auth.user_id, now());
-          db.prepare("UPDATE leads SET status='QUOTE_SENT', updated_at=? WHERE id=? AND tenant_id=?")
+          // Honest delivery: queue email only if customer email + sent_via=email.
+          // Lead stays QUOTE_PENDING until worker confirms provider send.
+          let delivery = 'recorded_not_sent';
+          if (b.sent_via === 'email' && lead.customer_email) {
+            const qm = quoteText(lead, { price_cents: Math.round(price * 100), tax_note: b.tax_note });
+            db.prepare(`INSERT INTO outbox (id,tenant_id,lead_id,kind,channel,payload,status,created_at)
+              VALUES (?,?,?,'quote_send','email',?,'PENDING',?)
+              ON CONFLICT(tenant_id,lead_id,kind,channel) DO UPDATE SET payload=excluded.payload, status='PENDING'`)
+              .run(id(), auth.tenant_id, lead.id, JSON.stringify({ to: lead.customer_email,
+                subject: qm.subject, text: qm.text, quote_id: quoteId }), now());
+            db.prepare("UPDATE quotes SET delivery_status='QUEUED' WHERE id=?").run(quoteId);
+            delivery = 'queued_email';
+          }
+          db.prepare("UPDATE leads SET status='QUOTE_PENDING', updated_at=? WHERE id=? AND tenant_id=?")
             .run(now(), lead.id, auth.tenant_id);
-          audit(db, auth.tenant_id, auth.user_id, 'quote_sent', 'quote', quoteId, { lead_id: lead.id });
+          audit(db, auth.tenant_id, auth.user_id, 'quote_recorded', 'quote', quoteId,
+            { lead_id: lead.id, delivery });
+          result = delivery;
           db.exec('COMMIT');
         } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
         return send(res, 201, { quote_id: quoteId, price_cad: price, approved_by: auth.user_id,
-          lead: leadRow(db, lead.id, auth.tenant_id) });
+          delivery: result, lead: leadRow(db, lead.id, auth.tenant_id) });
       }
 
+      if (path === '/outbox/process' && req.method === 'POST') {
+        if (auth.role !== 'owner') return send(res, 403, { error: 'owner only' });
+        return send(res, 200, await processOutbox(db));
+      }
       return send(res, 404, { error: 'not found' });
     } catch (e) {
       if (e.message === 'bad_json') return send(res, 400, { error: 'invalid JSON' });

@@ -267,10 +267,11 @@ async function handleAiResult(req, res) {
 /* API_URL/API_TOKEN set; notification delivery worker not built yet.  */
 /* ------------------------------------------------------------------ */
 
+let outcomeRecorder = null;
+function setOutcomeRecorder(fn) { outcomeRecorder = fn; }
 function recordCallOutcome(body, outcome, extra = {}) {
-  // TODO(backend): persist call lifecycle
-  // INITIATED/RINGING_HUMAN/HUMAN_ANSWERED/AI_ANSWERED/TRANSFERRED/
-  // COMPLETED/DISCONNECTED/FAILED, UTC stored, Toronto displayed.
+  // Persisted via server audit_log when mounted; console otherwise.
+  if (outcomeRecorder) { try { outcomeRecorder(body, outcome, extra); } catch {} }
   console.log(JSON.stringify({ callSid: body.CallSid || null, outcome, ...extra }));
 }
 
@@ -327,6 +328,7 @@ module.exports = {
   handleHumanScreen,
   handleHumanScreenResult,
   savePartialLead,
+  setOutcomeRecorder,
   config,
   twimlRingHuman,
   twimlHumanScreen,

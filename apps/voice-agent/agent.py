@@ -1,7 +1,9 @@
-"""Famous Auto Glass voice agent skeleton — LiveKit Agents (chosen, see PIPELINE.md).
+"""Famous Auto Glass voice agent — LiveKit Agents, English only (founder ruling
+2026-12-13; multilingual later).
 
-HONEST STATUS: skeleton only. Does NOT run live without a LiveKit server
-(self-hosted or Cloud) + LIVEKIT_URL/API_KEY/API_SECRET + STT/LLM/TTS providers.
+HONEST STATUS: code ready for keys, NOT live-proven. Needs LiveKit Cloud
+free account (LIVEKIT_URL/API_KEY/API_SECRET) + STT/LLM/TTS provider keys
+in env. Guard functions pure + unit-tested.
 Guard functions below are pure Python and unit-tested (test_agent_guards.py).
 Lead capture goes through backend POST /calls only — never direct DB writes.
 Recording OFF by default. AI discloses it is AI.
@@ -83,21 +85,59 @@ def post_lead(lead: dict) -> dict:
             last = e
     raise last
 
-# --- LiveKit wiring (imported lazily; skeleton until server/keys exist) ---
-def build_session():  # pragma: no cover - needs livekit-agents + providers
-    from livekit.agents import Agent, AgentSession
-    from livekit.plugins import silero  # VAD for barge-in; OSS STT/TTS plugins TBD in PIPELINE.md
+# --- LiveKit wiring: ready for keys, imported lazily ---
+# Env: LIVEKIT_URL/API_KEY/API_SECRET (LiveKit Cloud free), OPENAI_API_KEY
+# (STT+LLM+TTS default), API_URL/API_TOKEN (backend, role ai).
+# Swap providers via env later; English only this phase.
+def agent_instructions() -> str:
+    return (load_brain() + "\n\nENGLISH ONLY. Short replies, one question at a "
+            "time. Collect: name, phone (read back), email, city, vehicle "
+            "year/make/model, glass + damage, mobile or shop, insurance or "
+            "paying, preferred time. VIN optional. Then call save_lead tool.")
+
+def build_session():  # pragma: no cover - needs livekit-agents + keys
+    from livekit.agents import Agent, AgentSession, function_tool
+    from livekit.plugins import openai, silero
     class Receptionist(Agent):
         def __init__(self):
-            super().__init__(instructions=load_brain())
-    # stt/llm/tts: plug faster-whisper / small LLM / Kokoro-Piper services here.
-    return AgentSession(vad=silero.VAD.load()), Receptionist()
+            super().__init__(instructions=agent_instructions())
+        @function_tool()
+        async def save_lead(self, caller_phone: str, customer_name: str = "",
+                            email: str = "", city: str = "", vehicle_year: int = 0,
+                            vehicle_make: str = "", vehicle_model: str = "",
+                            service_needed: str = "", damage_type: str = "",
+                            summary: str = "") -> str:
+            """Save the enquiry once essentials are collected and read back."""
+            lead = {"provider": "livekit", "caller_phone": caller_phone,
+                    "customer_name": customer_name or None, "email": email or None,
+                    "city": city or None, "vehicle_year": vehicle_year or None,
+                    "vehicle_make": vehicle_make or None,
+                    "vehicle_model": vehicle_model or None,
+                    "service_needed": service_needed or None,
+                    "damage_type": damage_type or None,
+                    "summary_two_lines_plain": summary or None,
+                    "provider_call_id": os.environ.get("CALL_ID", caller_phone),
+                    "urgency_class": classify_urgency(summary),
+                    "price_promised_by_ai": False}
+            post_lead({k: v for k, v in lead.items() if v is not None})
+            return "Saved. Tell the caller the technician will confirm and send a quotation."
+    session = AgentSession(
+        vad=silero.VAD.load(),
+        stt=openai.STT(language="en"),
+        llm=openai.LLM(model=os.environ.get("LLM_MODEL", "gpt-4o-mini")),
+        tts=openai.TTS(voice=os.environ.get("TTS_VOICE", "shimmer")))  # female voice
+    return session, Receptionist()
 
-async def entrypoint(ctx):  # pragma: no cover
+async def entrypoint(ctx):  # pragma: no cover - live only
+    await ctx.connect()
     session, agent = build_session()
     await session.start(agent=agent, room=ctx.room)
     await session.say(GREETING)
 
-if __name__ == "__main__":
-    print("Skeleton only — needs LiveKit server + keys. See PIPELINE.md")
-    print("Brain loaded chars:", len(load_brain()))
+if __name__ == "__main__":  # pragma: no cover
+    if os.environ.get("LIVEKIT_URL"):
+        from livekit.agents import WorkerOptions, cli
+        cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint))
+    else:
+        print("Code ready — set LIVEKIT_URL/API_KEY/API_SECRET + provider keys. See PIPELINE.md")
+        print("Brain loaded chars:", len(load_brain()))
