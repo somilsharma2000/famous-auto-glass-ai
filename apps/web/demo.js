@@ -140,7 +140,29 @@
     return Promise.reject(new Error("live voice is not configured"));
   }
 
+  var DEMO_LEAD_KEY = "fag_demo_leads";
+  var DEMO_LEAD_TTL_MS = 24 * 3600e3;
+  function pruneDemoLeads(leads, nowMs) {
+    return (Array.isArray(leads) ? leads : []).filter(function (l) {
+      return l && Date.parse(l.expires_at) > nowMs;
+    }).slice(0, 50);
+  }
+  function buildDemoLead(fields, nowMs) {
+    var clean = function (v, n) { return String(v || "").replace(/[<>]/g, "").trim().slice(0, n); };
+    var lead = { id: "demo-" + randomSuffix(), demo: true,
+      name: clean(fields.name, 60), phone: clean(fields.phone, 25),
+      car: clean(fields.car, 80), glass: clean(fields.glass, 100),
+      city: clean(fields.city, 60),
+      paying: ["insurance", "customer"].indexOf(fields.paying) >= 0 ? fields.paying : "not_told",
+      summary: clean(fields.summary, 300),
+      created_at: new Date(nowMs).toISOString(),
+      expires_at: new Date(nowMs + DEMO_LEAD_TTL_MS).toISOString() };
+    return lead.name && lead.glass ? lead : null;
+  }
+
   var api = {
+    buildDemoLead: buildDemoLead,
+    pruneDemoLeads: pruneDemoLeads,
     resolveConfig: resolveConfig,
     normalizeTokenResponse: normalizeTokenResponse,
     requestToken: requestToken,
@@ -155,7 +177,8 @@
   var cfg = resolveConfig(location.search, window.FAG_DEMO_CONFIG);
   var els = {};
   ["talkBtn", "endBtn", "muteBtn", "soundBtn", "voiceStatus", "voiceNote",
-   "callControls", "agentAudio", "sampleCall"].forEach(function (id) {
+   "callControls", "agentAudio", "sampleCall", "saveLeadSection",
+   "transcriptPreview", "saveLeadBtn", "saveLeadStatus"].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
 
@@ -164,6 +187,7 @@
   var muted = false;
   var agentWaitTimer = null;
   var agentJoined = false;
+  var transcript = [];
 
   function setStatus(text, kind) {
     els.voiceStatus.textContent = text;
@@ -232,6 +256,16 @@
           agentJoined = true;
           setStatus("The AI receptionist has joined. Connecting her voice…", "ok");
         });
+        if (LK.RoomEvent.TranscriptionReceived) {
+          room.on(LK.RoomEvent.TranscriptionReceived, function (segments, participant) {
+            (segments || []).forEach(function (seg) {
+              if (seg && seg.final && seg.text) {
+                var who = participant && participant.isLocal ? "Customer" : "AI";
+                transcript.push(who + ": " + String(seg.text).slice(0, 200));
+              }
+            });
+          });
+        }
         room.on(LK.RoomEvent.TrackSubscribed, function (track) {
           if (track.kind === LK.Track.Kind.Audio) {
             var el = track.attach();
@@ -247,7 +281,7 @@
           els.soundBtn.hidden = room.canPlaybackAudio;
         });
         room.on(LK.RoomEvent.Disconnected, function () {
-          if (room) resetCall("Call ended. Demo details were not saved and will not appear on the technician screen. You can tap Talk to AI to try again.", "");
+          if (room) resetCall("Call ended. Check the details below and tap Save demo request to see it on the technician screen.", ""); showSaveForm();
         });
         room.on(LK.RoomEvent.MediaDevicesError, function () {
           resetCall("Microphone was not allowed, so the call cannot start. " +
@@ -288,9 +322,46 @@
       });
   }
 
+  function showSaveForm() {
+    if (!els.saveLeadSection) return;
+    els.saveLeadSection.hidden = false;
+    els.transcriptPreview.textContent = transcript.length
+      ? "What was said: " + transcript.slice(-6).join(" | ")
+      : "No transcript was captured, so please type the demo details yourself.";
+    els.saveLeadSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (els.saveLeadBtn) els.saveLeadBtn.addEventListener("click", function () {
+    var lead = buildDemoLead({
+      name: document.getElementById("leadName").value,
+      phone: document.getElementById("leadPhone").value,
+      car: document.getElementById("leadCar").value,
+      glass: document.getElementById("leadGlass").value,
+      city: document.getElementById("leadCity").value,
+      paying: document.getElementById("leadPaying").value,
+      summary: transcript.slice(-4).join(" ")
+    }, Date.now());
+    if (!lead) { els.saveLeadStatus.textContent = "Please add at least a name and the glass/damage."; return; }
+    // Same-browser save always works; shared store only if server says saved.
+    try {
+      var existing = pruneDemoLeads(JSON.parse(localStorage.getItem(DEMO_LEAD_KEY) || "[]"), Date.now());
+      existing.unshift(lead);
+      localStorage.setItem(DEMO_LEAD_KEY, JSON.stringify(existing.slice(0, 50)));
+    } catch (e) {}
+    els.saveLeadStatus.textContent = "Saving…";
+    fetch("/api/demo/leads", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lead) }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        els.saveLeadStatus.textContent = j && j.saved
+          ? "Saved. Open the technician screen — your DEMO request is at the top. It deletes itself in 24 hours."
+          : "Saved in this browser. Open the technician screen on this same phone/computer to see your DEMO request. (Shared store is not switched on yet, so other devices will not see it.)";
+      }).catch(function () {
+        els.saveLeadStatus.textContent = "Saved in this browser. Open the technician screen on this same phone/computer to see your DEMO request.";
+      });
+  });
+
   els.talkBtn.addEventListener("click", startCall);
   els.endBtn.addEventListener("click", function () {
-    resetCall("Call ended. Demo details were not saved and will not appear on the technician screen. You can tap Talk to AI to try again.", "");
+    resetCall("Call ended. Check the details below and tap Save demo request to see it on the technician screen.", ""); showSaveForm();
   });
   els.muteBtn.addEventListener("click", function () {
     if (!room) return;
@@ -311,7 +382,7 @@
     setStatus("Live voice is ready on this link. Tap Talk to AI and allow " +
               "the microphone. Please use made-up details — this is a demo.", "ok");
     els.voiceNote.textContent =
-      "English demo only. She will tell you she is an AI. Details you say here are not saved. " +
+      "English demo only. She will tell you she is an AI. After the call you confirm the details and save the demo request yourself. " +
       "She will not promise a price or a time — your technician confirms those.";
   } else if (cfg.mode === "error") {
     setStatus(cfg.error, "warn");

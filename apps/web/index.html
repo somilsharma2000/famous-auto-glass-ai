@@ -415,8 +415,47 @@ function doLogin() {
     .then(function(j) { API_TOKEN = j.session; sessionStorage.setItem("fag_session", j.session); loadFromApi(); })
     .catch(function(e) { showToast("Login failed: " + e.message); });
 }
+/* Demo leads saved from Talk to AI: same-browser copy + shared demo store
+   if switched on. Labelled DEMO, made-up details, auto-expire 24h. */
+function mapDemoLead(l) {
+  var created = new Date(l.created_at);
+  return { id: esc(l.id), demoLead: true, sortKey: Date.parse(l.created_at) || 0,
+    urgent: "", night: false, today: created.toDateString() === new Date().toDateString(),
+    time: "DEMO · " + created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}),
+    name: esc(l.name) + " (DEMO)", car: esc(l.car || "Car not told"),
+    glass: esc(l.glass), city: esc(l.city || "City not told"), intersection: "",
+    place: "Place not told yet",
+    money: l.paying === "insurance" ? "Insurance" : l.paying === "customer" ? "Customer paying" : "Paying not asked yet",
+    status: "New", summary: esc(l.summary || (l.glass + " — " + (l.car || "") + ", " + (l.city || ""))),
+    damage: esc(l.glass), vin: "", vinLabel: "none",
+    features: { camera: "Not told", rain: "Not told", heated: "Not told", hud: "Not told" },
+    when: "Not told", parking: "", insurer: "", claim: "",
+    phone: esc(l.phone || ""), email: "Not given (demo)", emailLabel: "check",
+    messageOk: "Not told", callNote: "DEMO request saved after Talk to AI · deletes itself in 24 hours · AI did not quote any price",
+    listen: "recording off", said: [] };
+}
+function loadDemoLeads() {
+  var now = Date.now(), local = [];
+  try { local = JSON.parse(localStorage.getItem("fag_demo_leads") || "[]"); } catch (e) {}
+  local = local.filter(function(l) { return l && Date.parse(l.expires_at) > now; });
+  try { localStorage.setItem("fag_demo_leads", JSON.stringify(local)); } catch (e) {}
+  var seen = {}, merged = [];
+  var add = function(list) { (list || []).forEach(function(l) {
+    if (l && !seen[l.id] && Date.parse(l.expires_at) > now) { seen[l.id] = 1; merged.push(mapDemoLead(l)); } }); };
+  add(local);
+  var apply = function() {
+    if (merged.length) {
+      requests = merged.concat(requests);
+      document.getElementById("modeBanner").textContent =
+        "Demo — your saved DEMO request is at the top. Sample customers below are not real calls.";
+    }
+    renderList();
+  };
+  fetch("/api/demo/leads").then(function(r) { return r.json(); })
+    .then(function(j) { add(j.leads); apply(); }).catch(apply);
+}
 function loadFromApi() {
-  if (!API_BASE) { renderList(); return; }
+  if (!API_BASE) { loadDemoLeads(); return; }
   if (!API_TOKEN) { showLogin(); requests = []; renderList(); return; }
   apiFetch("/leads").then(function(json) {
     apiMode = true;
@@ -465,7 +504,7 @@ function visibleRequests() {
   list.sort(function(a, b) {
     var au = (a.urgent && a.status === "New") ? 0 : 1;
     var bu = (b.urgent && b.status === "New") ? 0 : 1;
-    return au - bu || String(a.id).localeCompare(String(b.id));
+    return au - bu || (b.sortKey || 0) - (a.sortKey || 0) || String(a.id).localeCompare(String(b.id));
   });
   return list;
 }

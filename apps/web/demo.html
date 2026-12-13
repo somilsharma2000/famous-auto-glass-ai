@@ -85,6 +85,10 @@
   .topnav { display:flex; gap:10px; padding:12px 16px; background:#0d2c47; position:sticky; top:0; z-index:10; }
   .topnav a { flex:1; text-align:center; text-decoration:none; font-weight:800; font-size:17px; padding:13px 8px; border-radius:12px; color:#d7e5f2; border:2px solid rgba(255,255,255,.35); }
   .topnav a.active { background:#fff; color:#123a5c; border-color:#fff; }
+  .save-form{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .save-form label{font-weight:700;color:#123a5c}
+  .save-form input,.save-form select{width:100%;padding:13px;border:2px solid #d5e0ea;border-radius:10px;font-size:17px;font-family:inherit}
+  #saveLeadSection[hidden]{display:none}
   @media (min-width:800px){ main{display:grid;grid-template-columns:1fr 1fr;align-items:start} .talk{grid-column:1/-1;order:-1} header{padding:34px 30px 24px} }
 </style>
 </head>
@@ -134,6 +138,24 @@
       </div>
       <button class="btn-sound" id="soundBtn" type="button" hidden>Tap to hear the AI</button>
       <div id="agentAudio" aria-hidden="true"></div>
+      <div id="saveLeadSection" hidden>
+        <h2 style="margin-top:18px">Save this demo request</h2>
+        <p>Check the details, fix anything wrong, then save. It will appear on the
+          technician screen as a <strong>DEMO</strong> request and deletes itself in 24 hours.
+          Use made-up details only — never a real phone number or VIN.</p>
+        <p id="transcriptPreview" class="voice-note"></p>
+        <div class="save-form">
+          <label>Name <input id="leadName" autocomplete="off" placeholder="e.g. Maria G."></label>
+          <label>Phone (made-up) <input id="leadPhone" autocomplete="off" placeholder="416-555-0100"></label>
+          <label>Car <input id="leadCar" autocomplete="off" placeholder="2019 Toyota Corolla"></label>
+          <label>Glass / damage <input id="leadGlass" autocomplete="off" placeholder="Windshield cracked"></label>
+          <label>City <input id="leadCity" autocomplete="off" placeholder="Toronto"></label>
+          <label>Paying <select id="leadPaying"><option value="not_told">Not told</option><option value="customer">Customer paying</option><option value="insurance">Insurance</option></select></label>
+          <button class="btn-talk" id="saveLeadBtn" type="button">Save demo request</button>
+          <p id="saveLeadStatus" role="status" aria-live="polite"></p>
+          <a class="link-btn" href="/dashboard">Open technician screen</a>
+        </div>
+      </div>
       <div class="try-saying" aria-label="Things you can say">
         <span>Try saying: “My windshield cracked on the highway.”</span>
         <span>Or: “Someone broke my car window last night.”</span>
@@ -176,7 +198,9 @@
     <section aria-labelledby="request-heading">
       <span class="sample-tag">Sample request — not a real customer</span>
       <h2 id="request-heading">What your team receives</h2>
-      <p><strong>Please note:</strong> details you say in this browser demo are <strong>not saved</strong> and will <strong>not appear</strong> on the technician screen. In the real system, after a phone call, the request appears on a simple screen like this.
+      <p><strong>Please note:</strong> after you talk, confirm the details above and tap
+        <strong>Save demo request</strong> — it then appears on the technician screen as a
+        labelled DEMO request (auto-deletes in 24 hours). Nothing is saved from your voice alone.
         Your technician taps one button to call the customer, and types only
         the price to send the quotation.</p>
       <div class="request-card">
