@@ -52,7 +52,7 @@ async function main() {
       nearest_intersection: 'Kennedy Rd & Lawrence Ave',
       vehicle_year: 2021, vehicle_make: 'Honda', vehicle_model: 'Civic',
       service_needed: 'Windshield Replacement', glass_position: 'windshield',
-      damage_type: 'crack spreading', mobile_service: true, paying: 'self',
+      damage_type: 'crack spreading', mobile_service: true, paying: 'customer_himself',
       urgency_class: 'high_priority', language: 'en-CA', is_demo: true,
       price_promised_by_ai: false,
       summary_two_lines_plain: 'Cracked windshield, 2021 Civic, Scarborough. Mobile service, paying self.',

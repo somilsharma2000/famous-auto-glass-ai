@@ -31,6 +31,13 @@ const LEAD_TRANSITIONS = {
   CANCELLED: [],
 };
 const URGENCY = ['normal', 'high_priority', 'accident_related', 'critical_safety'];
+// Enums mirror database/schema.sql CHECKs — local sqlite must reject what
+// Postgres would reject, else migration/hosting breaks on bad rows.
+const VIN_STATUS = ['verified', 'unverified', 'not_given'];
+const PAYING = ['insurance', 'customer_himself', 'not_asked'];
+const SENT_VIA = ['whatsapp', 'sms', 'email', 'phone'];
+const str = (v, max) => typeof v === 'string' && v.length <= max;
+const optStr = (v, max) => v === undefined || v === null || str(v, max);
 
 function openDb(path) {
   const db = new DatabaseSync(path || ':memory:');
@@ -121,8 +128,8 @@ function leadRow(db, leadId, tenantId) {
       vehicles.model AS vehicle_model, vehicles.vin AS vehicle_vin,
       vehicles.vin_status AS vehicle_vin_status, vehicles.features AS vehicle_features
     FROM leads
-    LEFT JOIN customers ON customers.id = leads.customer_id
-    LEFT JOIN vehicles ON vehicles.id = leads.vehicle_id
+    LEFT JOIN customers ON customers.id = leads.customer_id AND customers.tenant_id = leads.tenant_id
+    LEFT JOIN vehicles ON vehicles.id = leads.vehicle_id AND vehicles.tenant_id = leads.tenant_id
     WHERE leads.id=? AND leads.tenant_id=?`).get(leadId, tenantId);
   if (!r) return null;
   return { ...r, mobile_service: r.mobile_service === null ? null : !!r.mobile_service,
@@ -145,7 +152,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
   function send(res, code, obj) {
     const body = JSON.stringify(obj);
     res.writeHead(code, { 'content-type': 'application/json',
-      'access-control-allow-origin': '*',
+      'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
       'access-control-allow-headers': 'authorization, content-type',
       'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' });
     res.end(body);
@@ -153,7 +160,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
   function readBody(req) {
     return new Promise((resolve, reject) => {
       let data = '';
-      req.on('data', (c) => { data += c; if (data.length > 1e6) req.destroy(); });
+      req.on('data', (c) => { data += c; if (data.length > 1e6) { reject(new Error('too_large')); req.destroy(); } });
       req.on('end', () => {
         if (!data) return resolve({});
         try { resolve(JSON.parse(data)); } catch { reject(new Error('bad_json')); }
@@ -178,7 +185,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
     if (req.method === 'OPTIONS') { // CORS preflight for local dashboard
-      res.writeHead(204, { 'access-control-allow-origin': '*',
+      res.writeHead(204, { 'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
         'access-control-allow-headers': 'authorization, content-type',
         'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' });
       return res.end();
@@ -206,6 +213,26 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         if (b.urgency_class && !URGENCY.includes(b.urgency_class)) {
           return send(res, 400, { error: 'invalid urgency_class' });
         }
+        // Type/enum/length validation (audit 2026-12-13): garbage types or
+        // schema-invalid enums must 400 here, not explode at Postgres time.
+        const bad = (f) => send(res, 400, { error: `invalid ${f}` });
+        if (!str(b.provider_call_id, 200) || !str(b.caller_phone, 32)) return bad('provider_call_id/caller_phone');
+        if (!optStr(b.customer_name, 120) || !optStr(b.email, 254) || !optStr(b.city, 120) ||
+            !optStr(b.service_needed, 80) || !optStr(b.glass_position, 80) ||
+            !optStr(b.damage_type, 120) || !optStr(b.nearest_intersection, 200) ||
+            !optStr(b.summary_two_lines_plain, 500) || !optStr(b.language, 20) ||
+            !optStr(b.intent, 40) || !optStr(b.source, 60) || !optStr(b.provider, 40)) return bad('text field');
+        if (b.vin_status && !VIN_STATUS.includes(b.vin_status)) return bad('vin_status');
+        if (b.paying && !PAYING.includes(b.paying)) return bad('paying');
+        if (b.vin && !(typeof b.vin === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/i.test(b.vin))) return bad('vin');
+        if (b.vehicle_year !== undefined && b.vehicle_year !== null &&
+            !(Number.isInteger(b.vehicle_year) && b.vehicle_year >= 1980 && b.vehicle_year <= 2100)) return bad('vehicle_year');
+        if (b.missing_fields !== undefined &&
+            !(Array.isArray(b.missing_fields) && b.missing_fields.every((x) => str(x, 60)))) return bad('missing_fields');
+        if (b.features !== undefined &&
+            !(b.features && typeof b.features === 'object' && !Array.isArray(b.features))) return bad('features');
+        if (b.mobile_service !== undefined && b.mobile_service !== null &&
+            typeof b.mobile_service !== 'boolean') return bad('mobile_service');
         const T = auth.tenant_id;
         const t = now();
         let result;
@@ -236,6 +263,12 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             cust = { id: id() };
             db.prepare('INSERT INTO customers (id,tenant_id,name,phone,email,city,created_at) VALUES (?,?,?,?,?,?,?)')
               .run(cust.id, T, b.customer_name || null, b.caller_phone, b.email || null, b.city || null, t);
+          }
+          if (cust.id && (b.customer_name || b.email || b.city)) {
+            // Repeat caller: refresh contact details, never keep stale blanks.
+            db.prepare(`UPDATE customers SET name=COALESCE(?,name), email=COALESCE(?,email),
+              city=COALESCE(?,city) WHERE id=? AND tenant_id=?`)
+              .run(b.customer_name || null, b.email || null, b.city || null, cust.id, T);
           }
           let vehicleId = null;
           if (b.vehicle_year || b.vehicle_make || b.vehicle_model || b.vin) {
@@ -296,14 +329,18 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           return send(res, 403, { error: 'role cannot list leads' });
         }
         const status = url.searchParams.get('status');
+        const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 100));
         const rows = status
-          ? db.prepare('SELECT id FROM leads WHERE tenant_id=? AND status=? ORDER BY created_at DESC').all(auth.tenant_id, status)
-          : db.prepare('SELECT id FROM leads WHERE tenant_id=? ORDER BY created_at DESC').all(auth.tenant_id);
+          ? db.prepare('SELECT id FROM leads WHERE tenant_id=? AND status=? ORDER BY created_at DESC LIMIT ?').all(auth.tenant_id, status, limit)
+          : db.prepare('SELECT id FROM leads WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?').all(auth.tenant_id, limit);
         return send(res, 200, { leads: rows.map((r) => leadRow(db, r.id, auth.tenant_id)) });
       }
 
       const mStatus = path.match(/^\/leads\/([^/]+)\/status$/);
       if (mStatus && req.method === 'PATCH') {
+        if (!['owner', 'technician'].includes(auth.role)) {
+          return send(res, 403, { error: 'role cannot change lead status' });
+        }
         const b = await readBody(req);
         const lead = leadRow(db, mStatus[1], auth.tenant_id);
         if (!lead) return send(res, 404, { error: 'lead not found' });
@@ -312,8 +349,9 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           return send(res, 409, { error: `invalid transition ${lead.status} -> ${b.status}`,
             allowed });
         }
-        db.prepare('UPDATE leads SET status=?, updated_at=? WHERE id=? AND tenant_id=?')
-          .run(b.status, now(), lead.id, auth.tenant_id);
+        const upd = db.prepare('UPDATE leads SET status=?, updated_at=? WHERE id=? AND tenant_id=? AND status=?')
+          .run(b.status, now(), lead.id, auth.tenant_id, lead.status);
+        if (!upd.changes) return send(res, 409, { error: 'status changed concurrently, reload' });
         audit(db, auth.tenant_id, auth.user_id, 'lead_status', 'lead', lead.id,
           { from: lead.status, to: b.status });
         return send(res, 200, { lead: leadRow(db, lead.id, auth.tenant_id) });
@@ -321,10 +359,18 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
 
       const mQuote = path.match(/^\/leads\/([^/]+)\/quote$/);
       if (mQuote && req.method === 'POST') {
+        // Price is technician-only: the AI role can never quote (audit fix).
+        if (!['owner', 'technician'].includes(auth.role)) {
+          return send(res, 403, { error: 'role cannot send quotations' });
+        }
         const b = await readBody(req);
         const lead = leadRow(db, mQuote[1], auth.tenant_id);
         if (!lead) return send(res, 404, { error: 'lead not found' });
         // Technician types only the price; AI price promise is impossible here.
+        if (b.sent_via && !SENT_VIA.includes(b.sent_via)) {
+          return send(res, 400, { error: 'invalid sent_via' });
+        }
+        if (!optStr(b.tax_note, 200)) return send(res, 400, { error: 'invalid tax_note' });
         const price = Number(b.price_cad);
         if (!Number.isFinite(price) || price <= 0 || price > 100000) {
           return send(res, 400, { error: 'price_cad must be a positive amount' });
@@ -352,6 +398,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
       return send(res, 404, { error: 'not found' });
     } catch (e) {
       if (e.message === 'bad_json') return send(res, 400, { error: 'invalid JSON' });
+      if (e.message === 'too_large') return send(res, 413, { error: 'body too large' });
       return send(res, 500, { error: 'internal' });
     }
   });

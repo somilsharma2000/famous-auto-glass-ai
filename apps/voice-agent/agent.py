@@ -19,13 +19,20 @@ NEVER_PROMISE = [
     r"insurance (will|covers|approved)", r"\$0\b", r"zero deductible",
     r"confirmed (appointment|slot|booking)", r"booked for", r"arrive (at|by)",
     r"same[- ]day (guaranteed|for sure)", r"lifetime warranty",
+    # audit 2026-12-13: worded prices / soft promises the first list missed
+    r"\b(free|no cost|without charge)\b", r"covered by (your )?insurance",
+    r"\b(guarantee|guaranteed|promise|promised)\b",
+    r"(appointment|booking|slot) is (set|confirmed|booked)",
+    r"we('ll| will) (be there|arrive|come) (at|by|tomorrow|today)",
+    r"\b(zero|no) (dollars|deductible|cost)\b", r"warranty for life",
+    r"\b(hundred|thousand) dollars\b",
 ]
 CRITICAL = [r"\binjured\b", r"\bbleeding\b", r"\btrapped\b", r"immediate danger",
             r"\bon fire\b", r"can't breathe", r"\bunconscious\b"]
 
 def load_brain() -> str:
     parts = []
-    for name in ("rules.md", "behaviour.md", "business-knowledge.md"):
+    for name in ("rules.md", "behaviour.md", "business-knowledge.md", "dialogue-scripts.md"):
         p = RULES_DIR / name
         if p.exists():
             parts.append(p.read_text(encoding="utf-8"))
@@ -45,9 +52,9 @@ def classify_urgency(text: str) -> str:
     if any(re.search(p, low) for p in CRITICAL):
         return "critical_safety"
     if "accident" in low or "collision" in low or "crashed" in low:
-        return "accident"
+        return "accident_related"  # backend enum, not "accident"
     if "today" in low or "urgent" in low or "asap" in low:
-        return "high"  # 'urgent' alone is NOT critical
+        return "high_priority"  # backend enum; 'urgent' alone is NOT critical
     return "normal"
 
 def emergency_line() -> str:
@@ -58,12 +65,23 @@ def post_lead(lead: dict) -> dict:
     api = os.environ.get("API_URL", "http://localhost:8787").rstrip("/")
     token = os.environ["API_TOKEN"]  # required, never hardcode
     lead.setdefault("price_promised_by_ai", False)
-    assert lead["price_promised_by_ai"] is False
+    if lead["price_promised_by_ai"] is not False:
+        raise ValueError("price_promised_by_ai must be False")
+    if lead.get("urgency_class") not in (None, "normal", "high_priority",
+                                          "accident_related", "critical_safety"):
+        raise ValueError(f"bad urgency_class: {lead.get('urgency_class')!r}")
     req = urllib.request.Request(
         f"{api}/calls", data=json.dumps(lead).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read())
+    # Idempotent provider_call_id makes one retry safe (webhook dedupe).
+    last = None
+    for _ in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.loads(r.read())
+        except Exception as e:  # noqa: BLE001 - re-raised after retry
+            last = e
+    raise last
 
 # --- LiveKit wiring (imported lazily; skeleton until server/keys exist) ---
 def build_session():  # pragma: no cover - needs livekit-agents + providers

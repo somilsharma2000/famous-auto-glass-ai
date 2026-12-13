@@ -16,7 +16,7 @@ local tests only; OPEN = not solved/proven yet.
 | A6 | DST / timezone boundary wrong (Toronto vs server UTC) | Wrong human/AI hours | America/Toronto schedule, UTC stored, Toronto displayed; boundary tests 7:59/8:00, 21:59/22:00, Sun 9:59/10:00, 15:59/16:00 | FIXED-LOCAL |
 | A7 | Sunday hours conflict (client 10–4 vs website 11–4) | Wrong routing + wrong info | Client confirmation pending; AI never quotes website hours meanwhile | OPEN — client input |
 | A8 | Carrier forwarding/porting not supported as assumed | Real number cannot route | Test number first; carrier feasibility before any real-number switch; no switch without proof | OPEN — carrier unknown |
-| A9 | Telnyx account limits (Trial = India numbers only; Verified needed for Canada) | Cannot buy Canada test number | Verified path: address done 2026-12-13; card $5 + KYC + mobile OTP + 2FA + AI evaluation pending | OPEN — founder steps |
+| A9 | Telnyx account limits (Trial = India numbers only; Verified needed for Canada) | Cannot buy Canada test number | India number $8.50 > $5 trial balance, so Telnyx trial cannot fund demo; founder has no card/money/KYC (2026-12-13) — demo = browser voice/trial, Canada number + payment on client's ID after demo approval | OPEN — client-paid path |
 
 ## B. Conversation / AI brain
 | # | Failure | Effect | Prevention / fix | Status |
@@ -46,6 +46,11 @@ local tests only; OPEN = not solved/proven yet.
 | C8 | DB/hosting outage, no backup | All leads lost | Managed Postgres, backups + restore drill, rollback plan — must be tested, not assumed | OPEN — not hosted yet |
 | C9 | Secrets in repo / chat | Account compromise | No tokens in repo; secure vault flows; server refuses start without token | FIXED-LOCAL |
 | C10 | Demo/sample data shown as real | False reporting | Demo labelled; dashboard figures only from persisted data | FIXED in demo |
+| C11 | AI role could PATCH lead status / POST quote price (no role check) | AI sets price = never-promise breach | owner/technician-only on status+quote, AI gets 403; regression test | FIXED-LOCAL 2026-12-13 audit |
+| C12 | Agent urgency values (`accident`/`high`) ≠ backend enum | Lead POST 400, lost lead | Agent returns `accident_related`/`high_priority`; post_lead validates; tests | FIXED-LOCAL 2026-12-13 audit |
+| C13 | Schema-invalid enums/types stored locally (e.g. paying='self') | Postgres migration/hosting explodes | Server validates enums/types/lengths mirroring schema.sql CHECKs; 400 | FIXED-LOCAL 2026-12-13 audit |
+| C14 | CI ran syntax checks only, never tests | Broken code merges green | CI runs backend+routing+audit tests, E2E, voice guards | FIXED in ci.yml (push may need workflow scope) |
+| C15 | Dashboard guessed place/paying when null | Technician misled | Null = "not told yet / not asked yet", never invented | FIXED-LOCAL 2026-12-13 audit |
 
 ## D. Product / operations
 | # | Failure | Effect | Prevention / fix | Status |

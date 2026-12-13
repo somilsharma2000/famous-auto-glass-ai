@@ -52,7 +52,7 @@ infrastructure/      Local / Staging / Production separation
 | Never-promise violations | 0 | Script rules written, call tests pending |
 
 ## Missing / blocked (full list: docs/MISSING-CHECKLIST.md)
-- Telnyx account Verified + Canadian test number ($1+$1/mo shown; Trial blocked, address done, card/KYC/mobile pending)
+- Canadian test number ($1+$1/mo shown on Telnyx; Trial blocked, India $8.50 > $5 trial balance; founder no card/KYC — demo via browser voice, client pays on his ID after approval)
 - Client inputs: carrier/porting, shop phone + voicemail OFF, Sunday 10 vs 11, alert WhatsApp/email, call volume, warranty/recording policy
 - PostgreSQL FINAL (D1 rejected, no second primary); hosted Postgres + migrations pending
 - Punjabi solution (no OSS voice yet — Indic/paid test needed)

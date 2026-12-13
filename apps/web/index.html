@@ -347,13 +347,13 @@ function mapLead(l) {
                 : created.toLocaleDateString(),
     name: esc(l.customer_name || "Name not told"), car: esc(car), glass: esc(glass),
     city: esc(l.city || "City not told"), intersection: esc(l.nearest_intersection || ""),
-    place: l.mobile_service ? "Come to customer" : "Customer will come to shop",
-    money: l.paying === "insurance" ? "Insurance" : "Customer paying himself",
+    place: l.mobile_service === true ? "Come to customer" : l.mobile_service === false ? "Customer will come to shop" : "Place not told yet",
+    money: l.paying === "insurance" ? "Insurance" : l.paying === "customer_himself" ? "Customer paying himself" : "Paying not asked yet",
     status: STATUS_FROM_API[l.status] || "New",
     summary: esc(l.summary_two_lines || (glass + " — " + car + ", " + (l.city || ""))),
     damage: esc(l.damage_type || "Not told"),
     vin: esc(l.vehicle_vin || ""),
-    vinLabel: !l.vehicle_vin ? "none" : (l.vehicle_vin_status === "confirmed" ? "ok" : "check"),
+    vinLabel: !l.vehicle_vin ? "none" : (l.vehicle_vin_status === "verified" ? "ok" : "check"),
     features: { camera: feat(f.camera_adas), rain: feat(f.rain_sensor),
                 heated: feat(f.heated_glass), hud: feat(f.hud) },
     when: "Not told", parking: "", insurer: "", claim: "",
@@ -410,7 +410,7 @@ function visibleRequests() {
   list.sort(function(a, b) {
     var au = (a.urgent && a.status === "New") ? 0 : 1;
     var bu = (b.urgent && b.status === "New") ? 0 : 1;
-    return au - bu || a.id - b.id;
+    return au - bu || String(a.id).localeCompare(String(b.id));
   });
   return list;
 }
@@ -608,8 +608,8 @@ function renderQuoteMsg() {
     var price = document.getElementById("priceInput").value;
     msg = "Hello " + first + ", this is Famous Auto Glass. For your " + r.car + " — " +
       r.glass.toLowerCase() + " — the price is $" + (price || "___") +
-      " including fitting" + (r.place === "Come to customer" ? " at your place in " + r.city : " at our shop") +
-      ". Lifetime warranty on our fitting work. Please reply to this message to book a time, or call us at 647-513-0423. Thank you.";
+      (r.place === "Come to customer" ? " at your place in " + r.city : r.place === "Customer will come to shop" ? " at our shop" : "") +
+      ". Please reply to this message to book a time, or call us at 647-513-0423. Thank you.";
   }
   document.getElementById("quoteMsg").textContent = msg;
 }

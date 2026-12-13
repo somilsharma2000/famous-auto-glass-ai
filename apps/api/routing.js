@@ -218,6 +218,8 @@ function handleIncomingCall(req, res) {
  * reliably detect a voicemail greeting.
  */
 function handleHumanResult(req, res) {
+  const c = config();
+  if (!c.aiSipUri || !c.baseUrl) return res.type('text/xml').send(twimlSorry(false));
   const status = String(req.body.DialCallStatus || '').toLowerCase();
   const answeredBy = String(req.body.AnsweredBy || '').toLowerCase();
   // AMD said machine = voicemail answered, NOT a human -> AI takes caller.
@@ -281,7 +283,7 @@ async function savePartialLead(body, reason) {
     return false;
   }
   try {
-    const r = await fetch(`${c.apiUrl}/calls`, {
+    const r = await fetch(`${c.apiUrl}/calls`, { signal: AbortSignal.timeout(5000),
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${c.apiToken}` },
       body: JSON.stringify({ provider: 'twilio', provider_call_id: body.CallSid,
