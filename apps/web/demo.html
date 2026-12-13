@@ -11,13 +11,13 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: #eef1f4; color: #1c2733; font-size: 17px; line-height: 1.5;
   }
-  .page { max-width: 720px; margin: 0 auto; background: #f7f9fb; min-height: 100vh; box-shadow: 0 0 24px rgba(20,40,60,.12); }
+  .page { max-width: 960px; margin: 0 auto; background: #f7f9fb; min-height: 100vh; box-shadow: 0 0 24px rgba(20,40,60,.12); }
   header { background: #123a5c; color: #fff; padding: 26px 22px 20px; }
   header h1 { font-size: 27px; font-weight: 800; letter-spacing: .2px; }
   header .sub { font-size: 20px; font-weight: 600; margin-top: 4px; }
   header .plain { margin-top: 12px; color: #d7e5f2; font-size: 17px; }
   .demo-banner { background: #fff4d6; color: #6b5310; text-align: center; font-size: 15px; font-weight: 700; padding: 10px 14px; border-bottom: 1px solid #ecd9a0; }
-  main { padding: 18px 16px 34px; display: flex; flex-direction: column; gap: 16px; }
+  main { padding: 20px 18px 36px; display: flex; flex-direction: column; gap: 16px; }
   section { background: #fff; border: 1px solid #dde6ee; border-radius: 16px; padding: 20px; }
   section h2 { font-size: 21px; font-weight: 800; color: #123a5c; margin-bottom: 10px; }
   section p { margin-bottom: 10px; }
@@ -82,10 +82,18 @@
   }
   footer { padding: 0 22px 30px; color: #5b6b7a; font-size: 15px; text-align: center; }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  .topnav { display:flex; gap:10px; padding:12px 16px; background:#0d2c47; position:sticky; top:0; z-index:10; }
+  .topnav a { flex:1; text-align:center; text-decoration:none; font-weight:800; font-size:17px; padding:13px 8px; border-radius:12px; color:#d7e5f2; border:2px solid rgba(255,255,255,.35); }
+  .topnav a.active { background:#fff; color:#123a5c; border-color:#fff; }
+  @media (min-width:800px){ main{display:grid;grid-template-columns:1fr 1fr;align-items:start} .talk{grid-column:1/-1;order:-1} header{padding:34px 30px 24px} }
 </style>
 </head>
 <body>
 <div class="page">
+  <nav class="topnav" aria-label="Main">
+    <a href="/" class="active">Talk to AI — Demo</a>
+    <a href="/dashboard">Technician screen</a>
+  </nav>
 
   <header>
     <h1>Famous Auto Glass</h1>
@@ -171,7 +179,7 @@
           <div class="row"><span class="k">Customer wants</span><span class="v">Quotation first, then decide the day</span></div>
         </div>
       </div>
-      <a class="link-btn" href="/apps/web/index.html">See the technician screen (sample)</a>
+      <a class="link-btn" href="/dashboard">See the technician screen (sample)</a>
     </section>
 
     <section class="never" aria-labelledby="never-heading">

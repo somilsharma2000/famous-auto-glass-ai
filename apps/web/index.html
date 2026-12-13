@@ -17,7 +17,7 @@
   header .status-line { margin-top: 10px; background: rgba(255,255,255,.14); border-radius: 10px; padding: 10px 12px; font-size: 16px; }
   header .counts { margin-top: 10px; font-size: 15px; color: #cfe0ef; }
   .demo-banner { background: #fff4d6; color: #6b5310; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 12px; border-bottom: 1px solid #ecd9a0; }
-  .tabs { display: flex; gap: 8px; padding: 14px 14px 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(5,1fr); gap: 8px; padding: 14px 14px 4px; } @media (max-width:640px){ .tabs{grid-template-columns:repeat(3,1fr)} .tab{font-size:16px;padding:12px 4px} }
   .tab {
     flex: 1; padding: 13px 6px; font-size: 17px; font-weight: 700; border: 2px solid #c9d6e2;
     background: #fff; color: #33506b; border-radius: 12px; cursor: pointer;
@@ -121,10 +121,18 @@
   .report-box .num { font-size:34px; font-weight:800; color:#123a5c; }
   .report-box .lbl { color:#5b6b7a; font-weight:700; }
   @media (min-width: 800px) { .list { display:grid; grid-template-columns:1fr 1fr; align-items:start; } }
+  .topnav { display:flex; gap:10px; padding:12px 16px; background:#0d2c47; position:sticky; top:0; z-index:10; }
+  .topnav a { flex:1; text-align:center; text-decoration:none; font-weight:800; font-size:17px; padding:13px 8px; border-radius:12px; color:#d7e5f2; border:2px solid rgba(255,255,255,.35); }
+  .topnav a.active { background:#fff; color:#123a5c; border-color:#fff; }
+  button:focus-visible,a:focus-visible{outline:3px solid #7fb2dd;outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="phone">
+  <nav class="topnav" aria-label="Main">
+    <a href="/">Talk to AI — Demo</a>
+    <a href="/dashboard" class="active">Technician screen</a>
+  </nav>
 
   <!-- LIST SCREEN -->
   <div id="listScreen">
