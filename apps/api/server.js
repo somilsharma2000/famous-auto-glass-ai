@@ -61,7 +61,7 @@ function openDb(path) {
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
       provider_call_id TEXT NOT NULL, caller_phone TEXT NOT NULL,
       source TEXT NOT NULL DEFAULT 'voice_ai_after_hours', outcome TEXT,
-      language TEXT NOT NULL DEFAULT 'en-CA', recording_url TEXT,
+      language TEXT NOT NULL DEFAULT 'en-CA', recording_url TEXT, transcript TEXT,
       started_at TEXT, ended_at TEXT, created_at TEXT NOT NULL,
       UNIQUE(tenant_id, provider_call_id));
     CREATE TABLE IF NOT EXISTS leads (
@@ -85,13 +85,13 @@ function openDb(path) {
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
       lead_id TEXT NOT NULL, quote_id TEXT,
       status TEXT NOT NULL DEFAULT 'PENDING_SCHEDULING',
-      scheduled_for TEXT, technician TEXT,
+      scheduled_for TEXT, technician TEXT, assigned_user_id TEXT,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS notifications (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL DEFAULT 'famous-auto-glass',
       lead_id TEXT, channel TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0,
-      last_error TEXT, created_at TEXT NOT NULL, sent_at TEXT);
+      last_error TEXT, provider_message_id TEXT, dedupe_key TEXT, created_at TEXT NOT NULL, sent_at TEXT);
     CREATE TABLE IF NOT EXISTS webhook_events (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
       provider TEXT NOT NULL DEFAULT 'telephony', provider_event_id TEXT NOT NULL,
@@ -105,7 +105,7 @@ function openDb(path) {
       UNIQUE(tenant_id, lead_id, kind, channel));
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, role TEXT NOT NULL
-        CHECK (role IN ('owner','technician','ai')), display_name TEXT,
+        CHECK (role IN ('owner','manager','technician','ai')), display_name TEXT, email TEXT, active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL, UNIQUE(tenant_id, id));
     CREATE TABLE IF NOT EXISTS customer_activity (
       id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, customer_id TEXT,
@@ -134,6 +134,11 @@ function openDb(path) {
   }
   for (const col of ["delivery_status TEXT NOT NULL DEFAULT 'RECORDED_NOT_SENT'", 'sent_at TEXT']) {
     try { db.exec(`ALTER TABLE quotes ADD COLUMN ${col}`); } catch {}
+  }
+  for (const [tbl,col] of [['calls','transcript TEXT'],['jobs','assigned_user_id TEXT'],
+    ['notifications','provider_message_id TEXT'],['notifications','dedupe_key TEXT'],
+    ['users','email TEXT'],['users','active INTEGER NOT NULL DEFAULT 1']]) {
+    try { db.exec(`ALTER TABLE ${tbl} ADD COLUMN ${col}`); } catch {}
   }
   return db;
 }
@@ -918,4 +923,4 @@ if (require.main === module) {
   srv.listen(port, () => console.log(`local api on http://localhost:${port} (local only)`));
 }
 
-module.exports = { createServer, LEAD_TRANSITIONS };
+module.exports = { createServer, LEAD_TRANSITIONS, openDb };

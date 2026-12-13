@@ -15,6 +15,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE TABLE IF NOT EXISTS tenants (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name        text NOT NULL,
+  slug        text UNIQUE, -- local SQLite tenant_id slug maps to this row
   timezone    text NOT NULL DEFAULT 'America/Toronto',
   created_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -59,7 +60,10 @@ CREATE TABLE IF NOT EXISTS calls (
      'TRANSFERRED','COMPLETED','DISCONNECTED','FAILED')),
   language          text NOT NULL DEFAULT 'en-CA',
   recording_url     text,                        -- NULL = recording off (default)
-  transcript        text,                        -- only if transcription approved
+  transcript        text,
+  duration_sec      int CHECK (duration_sec IS NULL OR duration_sec >= 0),
+  est_cost_cents    int CHECK (est_cost_cents IS NULL OR est_cost_cents >= 0),
+  cost_flags        jsonb NOT NULL DEFAULT '[]'::jsonb,                        -- only if transcription approved
   started_at        timestamptz,
   ended_at          timestamptz,
   created_at        timestamptz NOT NULL DEFAULT now(),
@@ -94,6 +98,12 @@ CREATE TABLE IF NOT EXISTS leads (
   missing_fields        jsonb NOT NULL DEFAULT '[]'::jsonb,
   price_promised_by_ai  boolean NOT NULL DEFAULT false
                         CHECK (price_promised_by_ai = false),  -- hard guardrail
+  preferred_timing      text,
+  message_consent       boolean,
+  assigned_to           text,
+  follow_up_at          timestamptz,
+  knowledge_gap         boolean NOT NULL DEFAULT false,
+  callback_at           timestamptz,
   is_demo               boolean NOT NULL DEFAULT false,
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()
@@ -166,7 +176,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE TABLE IF NOT EXISTS users (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   uuid NOT NULL REFERENCES tenants(id),
-  role        text NOT NULL CHECK (role IN ('owner','technician','ai')),
+  role        text NOT NULL CHECK (role IN ('owner','manager','technician','ai')),
   display_name text,
   email       text,
   active      boolean NOT NULL DEFAULT true,
@@ -208,6 +218,7 @@ CREATE TABLE IF NOT EXISTS outbox (
               CHECK (status IN ('PENDING','SENT','FAILED','RETRYING')),
   attempts    int NOT NULL DEFAULT 0,
   last_error  text,
+  next_attempt_at timestamptz,
   created_at  timestamptz NOT NULL DEFAULT now(),
   sent_at     timestamptz,
   FOREIGN KEY (lead_id, tenant_id) REFERENCES leads(id, tenant_id),
