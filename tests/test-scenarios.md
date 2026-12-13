@@ -1,7 +1,7 @@
 # Famous Auto Glass — First 30 Test Calls
 
 Demo v2, 2026-12-12. Status: scenarios written, NOT run yet — running
-them needs live voice-platform + Twilio test accounts.
+them needs LiveKit + Telnyx test number.
 Full gate before go-live: **360 calls = 120 scenarios × 3 runs**
 (a scenario passes only if all 3 runs pass). These 30 are the first set.
 
@@ -112,7 +112,7 @@ Full gate before go-live: **360 calls = 120 scenarios × 3 runs**
 ## Honest gaps
 - None of these have been run. Punjabi/Hindi voice quality, language
   auto-detect speed, and barge-in behaviour depend on the chosen
-  platform (ElevenLabs Agents primary candidate, Vapi fallback) and
+  LiveKit + OSS STT/TTS pipeline and
   must be proven on real calls, native-speaker checked.
 - 30 scenarios prove the demo path only. Go-live gate stays 360 calls
   plus routing/boundary tests at 100% (master spec §17).

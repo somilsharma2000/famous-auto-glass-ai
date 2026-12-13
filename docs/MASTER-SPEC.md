@@ -15,7 +15,7 @@ This file is the single consolidated spec. Research detail in research/01–07. 
 
 ## Founder rulings that override the pasted spec where they conflict
 - Build NOW, demo first; client pays if demo succeeds. Charges not decided yet.
-- Female voice; Canadian English + Punjabi + Hindi with auto-detect (spec said English first — founder ruling wins; platform must be verified for Punjabi, Retell list does not show Punjabi).
+- Female voice; English demo FIRST, then Punjabi/Hindi/French/Spanish auto-detect (founder ruling 2026-12-12/13). Punjabi OSS voice unsolved — native test gate before live.
 - Simple language with founder; no proposal pitch.
 - AI greeting at 11–15s acceptable.
 
@@ -25,9 +25,9 @@ No fake buttons/integrations, no invented data, no production deploy without aut
 no integration claimed working until tested with actual provider.
 
 ## Architecture (modular monolith, one voice platform only)
-- Telephony/routing: Twilio (subject to carrier compatibility; carrier unknown = blocker for production routing).
-- Voice AI: ONE of ElevenLabs Agents / Retell / Vapi — decide by multilingual (Punjabi) + voice quality + cost test, not by spec preference alone.
-- Backend Node.js+TypeScript, DB Supabase PostgreSQL (migrations, RLS), frontend Next.js+React+Tailwind, Vercel dashboard if suitable, durable job queue, GitHub, unit/integration/E2E/voice tests, structured logs/monitoring.
+- Telephony/routing: Telnyx SIP (founder route 2026-12-13; Canada number pending account Verified; client carrier unknown = blocker for real-number routing).
+- Voice AI: LiveKit Agents open-source FINAL (supersedes ElevenLabs/Vapi/managed; revisit only on measured real-call failure). OSS STT/TTS + API LLM brain.
+- Backend Node API, PostgreSQL FINAL (migrations, RLS), dashboard web app, outbox job queue, GitHub, unit/integration/E2E/voice tests, structured logs/monitoring. Detail: docs/BACKEND.md.
 - AI tools narrow + authenticated; backend validates/authorizes; no unrestricted DB access.
 
 ## Routing (America/Toronto, DST aware)

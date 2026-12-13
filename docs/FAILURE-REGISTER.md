@@ -1,0 +1,64 @@
+# Failure Register — possible mistakes, errors, problems + how each is solved
+
+Version: 2026-12-13. Rule: mistakes listed first, then avoided. Every new
+failure found in testing/live calls is added here within 24h with its fix and
+the test that proves it. Status labels are honest: FIXED-LOCAL = proven in
+local tests only; OPEN = not solved/proven yet.
+
+## A. Call routing / telephony
+| # | Failure | Effect | Prevention / fix | Status |
+|---|---|---|---|---|
+| A1 | Shop voicemail answers before AI (voicemail race) | Customer trapped in voicemail, AI never runs | Shop voicemail OFF (client confirmed removal); AMD machine≠human; press-1 screening option; deliberate voicemail-ON fail test on test number | OPEN — needs real carrier test |
+| A2 | Human + AI answer simultaneously | Confusion, double audio | Single dial leg with timeout; AI only on no-answer/busy/failed; routing tests 100% | Logic tested 9/9; carrier OPEN |
+| A3 | AI greeting too late/early vs 10s ring | Customer hangs up / human cut off | Founder accepted greeting 11–15s; tune dial timeout on test number (buffer trap: timeout 10 ≈ greeting ~15s; default 5) | OPEN — tune live |
+| A4 | Busy / phone off / out of coverage treated as answered | Lost lead | Busy/failed/unreachable → AI; completed-without-screening = ANSWERED_UNVERIFIED, never assumed human | FIXED-LOCAL (routing tests) |
+| A5 | Transfer claimed success but failed | Caller in silence | Verify transfer result; on failure name+phone+priority callback; never report false success | OPEN — telephony pending |
+| A6 | DST / timezone boundary wrong (Toronto vs server UTC) | Wrong human/AI hours | America/Toronto schedule, UTC stored, Toronto displayed; boundary tests 7:59/8:00, 21:59/22:00, Sun 9:59/10:00, 15:59/16:00 | FIXED-LOCAL |
+| A7 | Sunday hours conflict (client 10–4 vs website 11–4) | Wrong routing + wrong info | Client confirmation pending; AI never quotes website hours meanwhile | OPEN — client input |
+| A8 | Carrier forwarding/porting not supported as assumed | Real number cannot route | Test number first; carrier feasibility before any real-number switch; no switch without proof | OPEN — carrier unknown |
+| A9 | Telnyx account limits (Trial = India numbers only; Verified needed for Canada) | Cannot buy Canada test number | Verified path: address done 2026-12-13; card $5 + KYC + mobile OTP + 2FA + AI evaluation pending | OPEN — founder steps |
+
+## B. Conversation / AI brain
+| # | Failure | Effect | Prevention / fix | Status |
+|---|---|---|---|---|
+| B1 | AI promises price / insurance $0 / slot / arrival / warranty | Legal + trust damage | Never-promise rules + scripts + backend rejects `price_promised_by_ai` (422 + DB CHECK); 0 violations gate | Rules+backend FIXED-LOCAL; call tests OPEN |
+| B2 | Hallucinated business facts (address, rating, stock, OEM) | Wrong info to customer | Approved knowledge allowlist only; unknown → "team will confirm"; legacy wrong-number page banned | Written; call tests OPEN |
+| B3 | Wrong phone/email/VIN captured | Callback fails, wrong glass | Digit read-back + confirmation before verified; VIN chunks+NATO, I/O/Q check, max 2 retries then unverified flag; wrong VIN always flagged | Written; accuracy tests OPEN |
+| B4 | Re-asking known fields / interrogation | Long call, hang-up | Capture-all-from-one-sentence rule; only missing essentials; one question at a time | Written; tests OPEN |
+| B5 | Language mis-detect / fake Punjabi fluency | Garbled call, trust loss | English demo first; pa/hi/fr/es only after native-speaker + voice tests; unsupported → callback offer | OPEN — Punjabi OSS voice unsolved |
+| B6 | Latency too high (caller talks over silence) | Unnatural, barge-in chaos | Short-ack-first; streaming STT/TTS; target p50 ≤1.5s p95 ≤2.5s, barge-in stop ≤400ms | NOT MET: first-audio 2.19s base / 1.42s tiny (clean synthetic only) |
+| B7 | Accent/noise/Bluetooth mishearing | Wrong fields | Choice rephrase once, then mark missing; accent/noise test set in 360 gate | OPEN |
+| B8 | Prompt injection / discount / private-number fishing | Leak, fake offer | Stay-in-role script; no private data in prompt; test scenario 28 | Written; tests OPEN |
+| B9 | Urgency misclassify ("urgent"=critical, or injury missed) | Wrong alert / safety risk | 4 classes; clarifying question; injury/danger → 911 first sentence, 100% gate; never claim services contacted | Written + guard tests 8/8 local |
+| B10 | Recording mentioned while OFF / recorded without consent | Privacy breach | Recording OFF default; disclosure only via approved `{{recording_notice}}`; policy+legal approval before enabling | FIXED in scripts; policy OPEN |
+| B11 | Elderly/upset caller rushed or argued with | Complaint | Patience rules, complaint branch, human escape always | Written; tests OPEN |
+
+## C. Backend / data
+| # | Failure | Effect | Prevention / fix | Status |
+|---|---|---|---|---|
+| C1 | Duplicate lead from webhook retry | Technician double-calls | Idempotency by (tenant, provider_call_id); webhook_events ledger; duplicate returns existing | FIXED-LOCAL (tests) |
+| C2 | Partial write / crash mid-save | Lead without call, lost customer | Atomic transaction (customer+vehicle+call+lead+notification+outbox+audit); crash-simulation test: 0 rows → retry exactly 1 | FIXED-LOCAL |
+| C3 | Call drops mid-conversation | Lost enquiry | Partial lead saved as soon as name/phone known (urgent: immediately); callback promised only if saved | FIXED-LOCAL logic; live OPEN |
+| C4 | Cross-tenant / unauthorized access | Privacy breach | Tenant-scoped queries + Postgres RLS (ENABLE+FORCE, app.tenant_id); cross-tenant 404, role 403; approved_by from auth identity, spoof blocked | FIXED-LOCAL; hosted RLS test OPEN |
+| C5 | Invalid status jump (NEW→CLOSED) | Broken workflow | State machine enforced, invalid = 409 | FIXED-LOCAL |
+| C6 | Alert not delivered / duplicate alert | Technician misses job / spam | Outbox pattern, retry+backoff, dedupe; urgent repeat once after 15 min; night normal = morning list | Outbox built; delivery worker OPEN (WhatsApp/email not built) |
+| C7 | PII leak in logs/alerts (VIN in WhatsApp) | Privacy breach | PII-safe logs; alerts = summary + secure link, no VIN; least-privilege roles | Written; hosted audit OPEN |
+| C8 | DB/hosting outage, no backup | All leads lost | Managed Postgres, backups + restore drill, rollback plan — must be tested, not assumed | OPEN — not hosted yet |
+| C9 | Secrets in repo / chat | Account compromise | No tokens in repo; secure vault flows; server refuses start without token | FIXED-LOCAL |
+| C10 | Demo/sample data shown as real | False reporting | Demo labelled; dashboard figures only from persisted data | FIXED in demo |
+
+## D. Product / operations
+| # | Failure | Effect | Prevention / fix | Status |
+|---|---|---|---|---|
+| D1 | Technician confused by CRM jargon | System unused | Plain labels (Today's calls, New customer, Send quotation); card readable ~3s; phone-first | Demo built; real-user test OPEN |
+| D2 | Quote sent without technician approval / insurance $0 wording | Wrong commitment | Technician types price + approves; insurance template has no $0 promise | Local quote endpoint; send channel OPEN |
+| D3 | Night alerts wake technician for normal leads | Alert fatigue, system muted | Normal night = morning list (8 AM / Sun 10 AM); urgent immediate + 1 repeat | Written; worker OPEN |
+| D4 | Cost runaway (long calls, GPU self-host) | Loss per client | Short replies, API models not GPU (~US$0.002/call est. vs GPU US$504–650/mo), usage alerts/caps | Estimates labelled; live cost OPEN |
+| D5 | "Done" claimed without proof | Founder/client misled | Benchmark gates: 360 test calls, routing 100%, rendered/live proof, local vs live labelled | Standing rule |
+| D6 | Model "learns" wrongly / silent drift | Quality decay | No self-learning: call review → mistake list → rules fix → test → live, versioned in GitHub | Standing rule |
+| D7 | Licence trap in OSS components | Legal/commercial block | Per-component licence audit (XTTS/F5 non-commercial banned; Piper per-voice; LiveKit Apache-2.0, turn-detector verify) | Research done; recheck per upgrade |
+
+## Gate before real number
+360 test calls (120×3) pass · routing/boundary 100% on test number ·
+never-promise 0 · emergency 100% · lead+alert ≤60s · backup restore +
+rollback tested · pilot/shadow first. Until then: demo/prototype only.
