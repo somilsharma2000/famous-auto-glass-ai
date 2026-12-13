@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Famous Auto Glass — Owner Admin</title>
+<meta name="description" content="Owner admin for the Famous Auto Glass AI receptionist: business settings, team permissions, reports, connections, rules and privacy.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(900px 520px at 88% -5%, rgba(170,0,25,.14), transparent 60%),
+                radial-gradient(700px 500px at -10% 35%, rgba(170,0,25,.07), transparent 55%),
+                #F5F5F6;
+    color: #17191D; font-size: 17px; line-height: 1.5;
+  }
+  .page { max-width: 1080px; margin: 0 auto; min-height: 100vh; }
+  button, input, select, textarea { font-family: inherit; font-size: 17px; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 3px solid #AA0019; outline-offset: 2px;
+  }
+  .accent { color: #AA0019; }
+
+  /* Floating pill nav — same as Talk and Technician screens */
+  .topnav {
+    display: flex; gap: 6px; position: sticky; top: 12px; z-index: 20;
+    margin: 12px 14px 0; border-radius: 999px; padding: 8px;
+    background: rgba(255,255,255,.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(23,25,29,.1); box-shadow: 0 14px 36px rgba(23,25,29,.14);
+  }
+  .topnav a {
+    flex: 1; text-align: center; text-decoration: none; font-weight: 800; font-size: 17px;
+    padding: 12px 8px; border-radius: 999px; color: #17191D;
+  }
+  .topnav a.active { background: #AA0019; color: #fff; }
+
+  header { padding: 36px 24px 10px; }
+  header h1 { font-size: 36px; font-weight: 800; letter-spacing: -.5px; }
+  header .sub { color: #AA0019; font-size: 23px; font-weight: 700; margin-top: 2px; }
+  header .plain { color: #454c57; max-width: 760px; margin-top: 10px; }
+  .live-banner {
+    margin: 14px 18px 0; border-radius: 999px; text-align: center;
+    background: rgba(28,124,60,.12); color: #14532d; border: 1px solid rgba(28,124,60,.3);
+    font-size: 15px; font-weight: 700; padding: 10px 16px;
+  }
+
+  /* Section tabs */
+  .tabs {
+    display: flex; gap: 8px; padding: 18px 18px 4px; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto; min-height: 48px; padding: 12px 18px; border-radius: 999px;
+    background: rgba(255,255,255,.8); border: 1px solid rgba(23,25,29,.14);
+    color: #17191D; font-weight: 800; font-size: 16px;
+  }
+  .tab.active { background: #AA0019; border-color: #AA0019; color: #fff; }
+
+  main { padding: 16px 18px 44px; }
+  .panel { display: none; flex-direction: column; gap: 20px; }
+  .panel.active { display: flex; }
+  section.card {
+    background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.9);
+    border-radius: 24px; padding: 28px;
+    box-shadow: 0 18px 44px rgba(23,25,29,.1);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  }
+  section.card h2 { font-size: 25px; letter-spacing: -.3px; margin-bottom: 8px; }
+  section.card h3 { font-size: 19px; margin: 18px 0 8px; }
+  section.card p { margin-bottom: 10px; }
+  section.card p:last-child { margin-bottom: 0; }
+  .muted { color: #4b5563; }
+  .small { font-size: 15px; }
+  ul.plain-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  ul.plain-list li { padding-left: 26px; position: relative; }
+  ul.plain-list li::before { content: "•"; position: absolute; left: 8px; color: #AA0019; font-weight: 800; }
+
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 760px) {
+    .grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+  }
+  @media (min-width: 480px) and (max-width: 759px) {
+    .grid.cols-3, .grid.cols-4, .grid.cols-5 { grid-template-columns: 1fr 1fr; }
+  }
+  .tile {
+    background: rgba(255,255,255,.85); border: 1px solid rgba(23,25,29,.1);
+    border-radius: 20px; padding: 18px;
+  }
+  .tile .num { font-size: 38px; font-weight: 800; color: #AA0019; line-height: 1.1; }
+  .tile .lbl { font-weight: 700; margin-top: 4px; }
+  .tile .hint { color: #4b5563; font-size: 15px; margin-top: 2px; }
+  .tile.good .num { color: #14532d; }
+
+  .row {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 12px 0; border-bottom: 1px solid rgba(23,25,29,.08);
+  }
+  .row:last-child { border-bottom: none; }
+  .row .k { color: #4b5563; }
+  .row .v { font-weight: 700; text-align: right; }
+
+  .badge {
+    display: inline-block; font-size: 14px; font-weight: 800;
+    padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge.on    { background: rgba(28,124,60,.14);  color: #14532d; border: 1px solid rgba(28,124,60,.35); }
+  .badge.wait  { background: rgba(217,164,0,.16);  color: #6b4e00; border: 1px solid rgba(217,164,0,.45); }
+  .badge.off   { background: rgba(23,25,29,.07);   color: #333a44; border: 1px solid rgba(23,25,29,.2); }
+  .badge.red   { background: rgba(170,0,25,.09);   color: #8c0015; border: 1px solid rgba(170,0,25,.3); }
+
+  .steps { display: flex; flex-direction: column; gap: 14px; }
+  .step-row { display: flex; gap: 14px; align-items: flex-start; }
+  .step-num {
+    flex: 0 0 38px; height: 38px; border-radius: 50%; background: #AA0019; color: #fff;
+    font-weight: 800; font-size: 19px; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Forms */
+  .form { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+  .form label { font-weight: 700; display: flex; flex-direction: column; gap: 6px; }
+  .form .hint { font-weight: 400; color: #4b5563; font-size: 15px; }
+  .form input, .form select, .form textarea {
+    width: 100%; padding: 13px 14px; min-height: 50px;
+    background: #fff; border: 2px solid rgba(23,25,29,.18);
+    border-radius: 16px; color: #17191D;
+  }
+  .form textarea { min-height: 96px; resize: vertical; }
+  .form-row { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 640px) { .form-row { grid-template-columns: 1fr 1fr; } }
+
+  .btn {
+    display: inline-block; text-align: center; text-decoration: none; border: none;
+    border-radius: 999px; padding: 16px 22px; min-height: 54px;
+    font-size: 18px; font-weight: 800;
+  }
+  .btn-primary { background: linear-gradient(135deg, #c4001f, #AA0019); color: #fff; box-shadow: 0 14px 32px rgba(170,0,25,.3); }
+  .btn-plain { background: #fff; color: #17191D; border: 2px solid rgba(23,25,29,.22); }
+  .btn-small { padding: 10px 16px; min-height: 46px; font-size: 16px; }
+  .btn-block { width: 100%; }
+
+  .note {
+    background: rgba(245,245,246,.95); border: 1px solid rgba(23,25,29,.1);
+    border-radius: 18px; padding: 14px 16px; font-size: 16px;
+  }
+  .note.warn { background: rgba(217,164,0,.12); border-color: rgba(217,164,0,.4); }
+  .emergency {
+    background: rgba(170,0,25,.08); border: 1px solid rgba(170,0,25,.25); color: #8c0015;
+    border-radius: 18px; padding: 14px 16px; font-weight: 800;
+  }
+  .never { background: rgba(170,0,25,.05); }
+  .never h2 { color: #AA0019; }
+  .quote {
+    background: rgba(255,255,255,.9); border-left: 6px solid #AA0019;
+    border-radius: 14px; padding: 16px 18px; font-size: 18px;
+  }
+
+  /* Toggle switch */
+  .switch-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 12px 0; border-bottom: 1px solid rgba(23,25,29,.08);
+  }
+  .switch-row:last-child { border-bottom: none; }
+  .switch-row .what { font-weight: 700; }
+  .switch-row .why { color: #4b5563; font-size: 15px; }
+  .switch {
+    flex: 0 0 auto; width: 64px; height: 38px; border-radius: 999px; border: none;
+    background: rgba(23,25,29,.22); position: relative; transition: background .2s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 4px; left: 4px; width: 30px; height: 30px;
+    border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(23,25,29,.3);
+    transition: left .2s;
+  }
+  .switch[aria-checked="true"] { background: #1c7c3c; }
+  .switch[aria-checked="true"]::after { left: 30px; }
+  .switch:disabled { opacity: .45; cursor: not-allowed; }
+
+  .person {
+    background: rgba(255,255,255,.85); border: 1px solid rgba(23,25,29,.1);
+    border-radius: 20px; padding: 20px;
+  }
+  .person-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .person-name { font-size: 20px; font-weight: 800; }
+
+  .periods { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .period {
+    min-height: 48px; padding: 11px 18px; border-radius: 999px; font-weight: 800; font-size: 16px;
+    background: #fff; border: 2px solid rgba(23,25,29,.18); color: #17191D;
+  }
+  .period.active { background: #17191D; border-color: #17191D; color: #fff; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px);
+    background: #17191D; color: #fff; font-weight: 700; font-size: 16px;
+    padding: 14px 22px; border-radius: 999px; box-shadow: 0 16px 40px rgba(23,25,29,.35);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    max-width: calc(100vw - 32px); text-align: center; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  footer { padding: 0 22px 34px; color: #4b5563; font-size: 15px; text-align: center; }
+  @media (max-width: 640px) {
+    header { padding: 28px 20px 6px; }
+    header h1 { font-size: 30px; }
+    section.card { padding: 23px 19px; }
+    .topnav a { font-size: 15px; padding: 12px 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <nav class="topnav" aria-label="Main">
+    <a href="/">Talk to AI</a>
+    <a href="/dashboard">Technician screen</a>
+    <a href="/admin" class="active" aria-current="page">Admin</a>
+  </nav>
+
+  <header>
+    <h1>Famous <span class="accent">Auto Glass</span></h1>
+    <div class="sub">Owner Admin</div>
+    <p class="plain">Your control room for the AI receptionist. Set your hours,
+      choose who on your team can do what, see your numbers, and check what is
+      connected — all in plain words.</p>
+  </header>
+
+  <div class="live-banner">● AI receptionist is on — shop phone rings first, AI answers if nobody picks up</div>
+
+  <div class="tabs" role="tablist" aria-label="Admin sections">
+    <button class="tab active" role="tab" aria-selected="true" data-panel="overview" type="button">Overview</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="settings" type="button">Business settings</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="team" type="button">Team &amp; permissions</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="reports" type="button">Reports</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="connections" type="button">Connections</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="knowledge" type="button">Knowledge &amp; rules</button>
+    <button class="tab" role="tab" aria-selected="false" data-panel="privacy" type="button">Privacy &amp; safety</button>
+  </div>
+
+  <main>
+
+  <!-- ============ OVERVIEW ============ -->
+  <div class="panel active" id="panel-overview" role="tabpanel">
+    <section class="card" aria-labelledby="ov-status">
+      <h2 id="ov-status">How things stand <span class="accent">right now</span></h2>
+      <div class="row"><span class="k">AI receptionist</span><span class="v"><span class="badge on">● On</span></span></div>
+      <div class="row"><span class="k">Shop phone routing (your team rings first)</span><span class="v"><span class="badge wait">Setup pending</span></span></div>
+      <div class="row"><span class="k">WhatsApp quotations</span><span class="v"><span class="badge on">Ready to send</span></span></div>
+      <div class="row"><span class="k">Call recording</span><span class="v"><span class="badge off">Off</span></span></div>
+      <div class="row"><span class="k">Language</span><span class="v">English</span></div>
+      <div class="row"><span class="k">Shop phone</span><span class="v">647-513-0423</span></div>
+      <p class="muted small" style="margin-top:12px">Anything marked “Setup pending” is not switched on yet.
+        The Connections section says exactly what each one needs. Nothing here is dressed up as connected when it is not.</p>
+    </section>
+
+    <section class="card" aria-labelledby="ov-today">
+      <h2 id="ov-today">Today <span class="accent">at a glance</span></h2>
+      <div class="grid cols-5">
+        <div class="tile"><div class="num">0</div><div class="lbl">Calls answered by AI</div><div class="hint">When your team could not pick up</div></div>
+        <div class="tile"><div class="num">0</div><div class="lbl">New customers</div><div class="hint">Requests saved for your team</div></div>
+        <div class="tile"><div class="num">0</div><div class="lbl">Quotations waiting</div><div class="hint">Need a price from your technician</div></div>
+        <div class="tile"><div class="num">0</div><div class="lbl">Jobs confirmed</div><div class="hint">Confirmed by your team, never by the AI</div></div>
+        <div class="tile good"><div class="num">0</div><div class="lbl">Prices promised by AI</div><div class="hint">Always zero — the price is yours to give</div></div>
+      </div>
+      <p class="muted small" style="margin-top:14px">These numbers start filling in once shop phone routing is connected.
+        Until then they honestly read zero — no invented numbers.</p>
+    </section>
+
+    <section class="card" aria-labelledby="ov-attention">
+      <h2 id="ov-attention">Needs <span class="accent">your attention</span></h2>
+      <ul class="plain-list">
+        <li><strong>Phone carrier details</strong> — which company provides your shop phone, so your team can ring first and the AI can pick up after. Also: shop voicemail needs to be off, or it will grab calls before the AI.</li>
+        <li><strong>Sunday opening time</strong> — is it 10 AM or 11 AM? Sunday closing is 4 PM either way. Set it in Business settings.</li>
+        <li><strong>Alert contacts</strong> — the WhatsApp number and email where new-customer alerts should go.</li>
+        <li><strong>Canada number</strong> — set up on your own business account, in your business name.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="ov-how">
+      <h2 id="ov-how">How a call <span class="accent">flows</span></h2>
+      <div class="steps">
+        <div class="step-row"><div class="step-num">1</div><p><strong>Your phone rings first.</strong> Monday to Saturday, 8 AM to 10 PM Toronto time, your team gets about 10 seconds to answer. Sundays work the same way until 4 PM. After hours, the AI answers straight away.</p></div>
+        <div class="step-row"><div class="step-num">2</div><p><strong>If nobody answers, the AI picks up</strong> — says clearly that she is an AI, takes the name, phone, city, car and glass needed, and reads the details back.</p></div>
+        <div class="step-row"><div class="step-num">3</div><p><strong>Your team gets the request</strong> on the technician screen, calls the customer back, and gives the quotation. The AI never gives a price.</p></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+        <a class="btn btn-primary" href="/">Talk to the AI</a>
+        <a class="btn btn-plain" href="/dashboard">Open technician screen</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ BUSINESS SETTINGS ============ -->
+  <div class="panel" id="panel-settings" role="tabpanel">
+    <section class="card" aria-labelledby="set-routing">
+      <h2 id="set-routing">The routing rule <span class="accent">in plain words</span></h2>
+      <ul class="plain-list">
+        <li><strong>Monday–Saturday, 8 AM–10 PM (Toronto time):</strong> your shop phone rings first for about 10 seconds. If nobody picks up, the AI answers.</li>
+        <li><strong>Sunday, opening until 4 PM:</strong> same rule — your team first, then the AI. Opening time (10 AM or 11 AM) still needs your confirmation below.</li>
+        <li><strong>After hours:</strong> the AI answers straight away, takes the details, and your team calls back when the shop opens. Urgent requests are flagged for priority callback.</li>
+        <li>The exact ring seconds are set during carrier setup — “about 10 seconds” is the target, confirmed on your carrier before go-live.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="set-hours">
+      <h2 id="set-hours">Your hours <span class="accent">&amp; call settings</span></h2>
+      <form class="form" id="settingsForm">
+        <div class="form-row">
+          <label>Monday–Saturday opening
+            <input type="time" id="setOpen" value="08:00">
+          </label>
+          <label>Monday–Saturday closing
+            <input type="time" id="setClose" value="22:00">
+            <span class="hint">AI answers right away after this time.</span>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Sunday opening <span class="badge wait">Please confirm</span>
+            <select id="setSunOpen">
+              <option value="10:00">10:00 AM</option>
+              <option value="11:00">11:00 AM</option>
+            </select>
+            <span class="hint">Your website and your rule differ — pick the right one.</span>
+          </label>
+          <label>Sunday closing
+            <input type="time" id="setSunClose" value="16:00">
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Ring time before AI picks up
+            <select id="setRing">
+              <option value="5">About 5 seconds</option>
+              <option value="10" selected>About 10 seconds</option>
+              <option value="15">About 15 seconds</option>
+            </select>
+            <span class="hint">Final timing is confirmed on your carrier.</span>
+          </label>
+          <label>Shop phone (customers call this)
+            <input type="tel" id="setShopPhone" value="647-513-0423" autocomplete="off">
+          </label>
+        </div>
+        <div class="form-row">
+          <label>WhatsApp number for new-customer alerts
+            <input type="tel" id="setAlertWhatsApp" placeholder="e.g. 647-555-0100" autocomplete="off">
+          </label>
+          <label>Email for new-customer alerts
+            <input type="email" id="setAlertEmail" placeholder="e.g. shop@yourbusiness.ca" autocomplete="off">
+          </label>
+        </div>
+
+        <div>
+          <div class="switch-row">
+            <div><div class="what">AI answers after hours</div>
+            <div class="why">Nights and Sundays after 4 PM, the AI takes the request for morning callback.</div></div>
+            <button class="switch" type="button" role="switch" aria-checked="true" data-setting="afterHours" aria-label="AI answers after hours"></button>
+          </div>
+          <div class="switch-row">
+            <div><div class="what">Holiday mode</div>
+            <div class="why">Shop closed for a holiday — AI answers all day and tells callers the team will call back next open day.</div></div>
+            <button class="switch" type="button" role="switch" aria-checked="false" data-setting="holiday" aria-label="Holiday mode"></button>
+          </div>
+          <div class="switch-row">
+            <div><div class="what">Urgent requests flagged right away</div>
+            <div class="why">Break-in, smashed window, car not safe to drive — marked urgent for your team. Injury or danger always goes to 911 first.</div></div>
+            <button class="switch" type="button" role="switch" aria-checked="true" data-setting="urgentFlag" aria-label="Urgent requests flagged right away"></button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit">Save settings</button>
+        <p class="note"><strong>Honest note:</strong> for now, settings are saved on this device only.
+          They become live for the whole business once shop phone routing is connected.
+          Nothing you save here changes a live phone line today.</p>
+      </form>
+    </section>
+  </div>
+
+  <!-- ============ TEAM & PERMISSIONS ============ -->
+  <div class="panel" id="panel-team" role="tabpanel">
+    <section class="card" aria-labelledby="team-roles">
+      <h2 id="team-roles">Who can do <span class="accent">what</span></h2>
+      <p class="muted">You are the owner — you control everything. Each person can have different permission,
+        so a technician sees only what a technician needs.</p>
+      <div class="grid cols-3" style="margin-top:14px">
+        <div class="tile"><div class="lbl" style="font-size:20px">Owner</div>
+          <div class="hint">Full control: customers, quotations, reports, settings and team. That is you.</div></div>
+        <div class="tile"><div class="lbl" style="font-size:20px">Manager</div>
+          <div class="hint">Runs the day: sees customers, sends quotations, sees reports. Settings stay with you unless you allow them.</div></div>
+        <div class="tile"><div class="lbl" style="font-size:20px">Technician</div>
+          <div class="hint">Sees new requests, calls customers back, types the price and sends the quotation.</div></div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="team-people">
+      <h2 id="team-people">Your people</h2>
+      <p class="muted">Turn each permission on or off per person. Changes save on this device right away.</p>
+      <div id="peopleList" style="display:flex;flex-direction:column;gap:14px;margin-top:16px"></div>
+
+      <h3>Add a person</h3>
+      <form class="form" id="addPersonForm">
+        <div class="form-row">
+          <label>Name
+            <input type="text" id="newName" placeholder="e.g. Harpreet" autocomplete="off" maxlength="60">
+          </label>
+          <label>Role
+            <select id="newRole">
+              <option value="technician">Technician</option>
+              <option value="manager">Manager</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn btn-plain btn-block" type="submit">Add person</button>
+      </form>
+      <p class="note" style="margin-top:14px"><strong>Honest note:</strong> permissions are saved on this device for now.
+        Personal sign-ins for each person are switched on at launch, so every quotation shows who sent it.
+        Until then, do not share this admin page outside your team.</p>
+    </section>
+  </div>
+
+  <!-- ============ REPORTS ============ -->
+  <div class="panel" id="panel-reports" role="tabpanel">
+    <section class="card" aria-labelledby="rep-heading">
+      <h2 id="rep-heading">Reports <span class="accent">in plain numbers</span></h2>
+      <div class="periods" role="group" aria-label="Report period">
+        <button class="period active" type="button" data-period="today">Today</button>
+        <button class="period" type="button" data-period="week">This week</button>
+        <button class="period" type="button" data-period="month">This month</button>
+      </div>
+      <div class="grid cols-5">
+        <div class="tile"><div class="num" data-report="calls">0</div><div class="lbl">Calls</div><div class="hint">Answered by AI when the team was busy</div></div>
+        <div class="tile"><div class="num" data-report="customers">0</div><div class="lbl">Customers</div><div class="hint">New requests saved</div></div>
+        <div class="tile"><div class="num" data-report="quotations">0</div><div class="lbl">Quotations</div><div class="hint">Priced and sent by your team</div></div>
+        <div class="tile"><div class="num" data-report="jobs">0</div><div class="lbl">Jobs</div><div class="hint">Confirmed by your team</div></div>
+        <div class="tile good"><div class="num">0</div><div class="lbl">Prices promised by AI</div><div class="hint">Always zero, every period</div></div>
+      </div>
+      <h3>Where calls went — <span id="repPeriodLabel">today</span></h3>
+      <div class="row"><span class="k">Answered by your team first</span><span class="v">0</span></div>
+      <div class="row"><span class="k">Answered by AI in shop hours</span><span class="v">0</span></div>
+      <div class="row"><span class="k">Answered by AI after hours</span><span class="v">0</span></div>
+      <div class="row"><span class="k">Flagged urgent for priority callback</span><span class="v">0</span></div>
+      <div class="row"><span class="k">Insurance mentioned by customer</span><span class="v">0</span></div>
+      <p class="note" style="margin-top:16px"><strong>Honest note:</strong> reports fill in from real calls once shop phone
+        routing is connected. Right now every number is truly zero — this page will never invent business for you.</p>
+    </section>
+  </div>
+
+  <!-- ============ CONNECTIONS ============ -->
+  <div class="panel" id="panel-connections" role="tabpanel">
+    <section class="card" aria-labelledby="conn-heading">
+      <h2 id="conn-heading">Connections — <span class="accent">what is on, what is pending</span></h2>
+      <p class="muted">Straight status, no dressing up. Each card says what it does and what it still needs.</p>
+      <div class="grid cols-2" style="margin-top:16px">
+
+        <div class="tile">
+          <div class="person-head"><span class="person-name">AI voice</span><span class="badge on">● On</span></div>
+          <p style="margin-top:8px">The AI receptionist answers, says she is an AI, takes the customer's details and reads them back. English for now — more languages only after proper testing.</p>
+          <p class="hint">Try her any time on the <a href="/">Talk to AI</a> page.</p>
+        </div>
+
+        <div class="tile">
+          <div class="person-head"><span class="person-name">Shop phone routing</span><span class="badge wait">Setup pending</span></div>
+          <p style="margin-top:8px">Your team rings first for about 10 seconds, then the AI picks up. After hours the AI answers right away.</p>
+          <p class="hint"><strong>Needs from you:</strong> your phone carrier's name and account details for the shop line, and shop voicemail switched off so it does not grab calls first.</p>
+        </div>
+
+        <div class="tile">
+          <div class="person-head"><span class="person-name">WhatsApp quotations</span><span class="badge on">Ready to send</span></div>
+          <p style="margin-top:8px">Your technician types the price, taps one button, and the quotation opens in WhatsApp ready to send. The customer reply comes back to your team.</p>
+          <p class="hint"><strong>Auto-send is setup pending</strong> — today your technician taps Send, so a human always approves the price first.</p>
+        </div>
+
+        <div class="tile">
+          <div class="person-head"><span class="person-name">Email alerts</span><span class="badge wait">Setup pending</span></div>
+          <p style="margin-top:8px">A new-customer alert by email the moment a request is saved, so nothing sits unseen.</p>
+          <p class="hint"><strong>Needs from you:</strong> the email address that should receive alerts — add it in Business settings.</p>
+        </div>
+
+        <div class="tile">
+          <div class="person-head"><span class="person-name">Canada number</span><span class="badge wait">Setup pending</span></div>
+          <p style="margin-top:8px">The Canadian number the AI answers on, behind your shop number. Your customers keep calling the number they know.</p>
+          <p class="hint"><strong>Set up on your own business account</strong>, in your business name — the number and account stay yours.</p>
+        </div>
+
+        <div class="tile">
+          <div class="person-head"><span class="person-name">Website form</span><span class="badge wait">Setup pending</span></div>
+          <p style="margin-top:8px">Requests from your website enquiry form land on the same technician screen as phone requests — one list, nothing missed.</p>
+          <p class="hint"><strong>Needs:</strong> a short setup step on your website. Form fields stay the same: name, phone, email, city, car, glass needed.</p>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ KNOWLEDGE & RULES ============ -->
+  <div class="panel" id="panel-knowledge" role="tabpanel">
+    <section class="card" aria-labelledby="know-services">
+      <h2 id="know-services">What the AI <span class="accent">knows and collects</span></h2>
+      <h3>Services she can take requests for</h3>
+      <ul class="plain-list">
+        <li>Windshield replacement, windshield repair and chip repair</li>
+        <li>Back glass replacement and side window replacement</li>
+        <li>Mobile service — your team comes to the customer, or the customer comes to the shop</li>
+        <li>Camera / sensor calibration after glass work (ADAS) — she notes it, your technician confirms what the car needs</li>
+        <li>Insurance claims — she takes the details, she never promises insurance will pay</li>
+      </ul>
+      <h3>Details she collects on every call</h3>
+      <ul class="plain-list">
+        <li>Name and callback phone — read back digit by digit so there are no mistakes</li>
+        <li>City and nearest intersection, car year, make and model</li>
+        <li>Which glass and what happened to it</li>
+        <li>Home visit or shop visit, and insurance or paying themselves</li>
+        <li>Email and VIN only if the customer has them handy — never forced</li>
+      </ul>
+      <p class="muted" style="margin-top:12px">She answers from your business information only. If she does not know something,
+        she says so and leaves it for your team — she does not make things up.</p>
+    </section>
+
+    <section class="card" aria-labelledby="know-greeting">
+      <h2 id="know-greeting">How she <span class="accent">greets callers</span></h2>
+      <div class="quote" id="greetingPreview">“Hi, thanks for calling Famous Auto Glass. I'm the AI receptionist. How can I help with your vehicle glass today?”</div>
+      <form class="form" id="greetingForm" style="margin-top:16px">
+        <label>Your greeting words
+          <textarea id="greetingText" maxlength="300">Hi, thanks for calling Famous Auto Glass. I'm the AI receptionist. How can I help with your vehicle glass today?</textarea>
+          <span class="hint">One part never changes: she always tells the caller she is an AI, right at the start.</span>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Save greeting</button>
+        <p class="note"><strong>Honest note:</strong> saved on this device for now. New greeting words go live after a quick check that the AI disclosure and safety lines are still in place.</p>
+      </form>
+    </section>
+
+    <section class="card never" aria-labelledby="know-never">
+      <h2 id="know-never">What she will never promise</h2>
+      <ul class="plain-list">
+        <li>No exact price and no price range — the quotation always comes from your technician.</li>
+        <li>No promise that insurance will pay, no “$0” promise, no deductible or premium claims.</li>
+        <li>No confirmed booking time, no arrival time, no same-day guarantee.</li>
+        <li>No warranty terms until you approve the exact written wording.</li>
+        <li>She never pretends to be human, and never pretends someone is available after hours — urgent requests are flagged for priority callback instead.</li>
+        <li>If anyone is injured or in immediate danger, she tells the caller to call 911 first.</li>
+      </ul>
+      <p style="margin-top:12px">She speaks <strong>English</strong> now. More languages are added only after proper testing with real speakers — she will never fake a language she cannot speak well.</p>
+    </section>
+  </div>
+
+  <!-- ============ PRIVACY & SAFETY ============ -->
+  <div class="panel" id="panel-privacy" role="tabpanel">
+    <section class="card" aria-labelledby="priv-recording">
+      <h2 id="priv-recording">Recording <span class="accent">stays off</span></h2>
+      <div class="switch-row">
+        <div><div class="what">Call recording</div>
+        <div class="why">Off. Calls are not recorded, and the AI never tells a caller otherwise.</div></div>
+        <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="Call recording, off and locked"></button>
+      </div>
+      <p class="muted" style="margin-top:10px">Turning recording on would need your written approval first, a clear notice to every caller,
+        and agreed rules for how long recordings are kept and who can hear them. Until all of that exists, this stays locked off.</p>
+    </section>
+
+    <section class="card" aria-labelledby="priv-data">
+      <h2 id="priv-data">Customer details — <span class="accent">kept to the minimum</span></h2>
+      <ul class="plain-list">
+        <li>Only what your team needs to call back with a quotation: name, phone, city, car, glass needed. Email and VIN only if the customer offers them.</li>
+        <li>Details are used for the quotation and callback — the purpose the customer was told on the call.</li>
+        <li>Customer details are never sold and never shared outside your team.</li>
+        <li>Only people you allow in Team &amp; permissions can see customers, send quotations or see reports.</li>
+        <li>A customer can call the shop at 647-513-0423 to correct their details or ask for them to be removed.</li>
+        <li>Quotation messages go out only with the customer's permission, and only with a price your technician approved.</li>
+      </ul>
+      <p class="note warn" style="margin-top:14px"><strong>Before real customer calls go live:</strong> privacy wording for your website,
+        how long customer details are kept, and message permissions need a proper Canadian privacy check.
+        This page shows the working rules — it is not legal advice.</p>
+    </section>
+
+    <section class="card" aria-labelledby="priv-safety">
+      <h2 id="priv-safety">Safety <span class="accent">rules she always follows</span></h2>
+      <p class="emergency">If anyone is injured or in immediate danger, she tells the caller to call 911 first — before anything else.</p>
+      <ul class="plain-list" style="margin-top:14px">
+        <li>She never claims emergency services have been contacted.</li>
+        <li>Break-in, smashed glass or a car that is not safe to drive: flagged urgent for your team's priority callback.</li>
+        <li>She gives no driving-safety or legal advice beyond urging caution and leaving decisions to your technician.</li>
+        <li>A caller who wants a human: in shop hours she tries to connect them to your team; after hours she marks it for priority callback and says so honestly.</li>
+        <li>One question at a time, patient pace, details read back — built for stressed callers and older customers too.</li>
+      </ul>
+    </section>
+  </div>
+
+  </main>
+
+  <footer>
+    Famous Auto Glass · Toronto &amp; GTA · Shop phone 647-513-0423<br>
+    AI answers when the shop phone is not picked up — your team always gives the final quotation.
+  </footer>
+
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  var LS_SETTINGS = "fag-admin-settings-v1";
+  var LS_PEOPLE = "fag-admin-people-v1";
+  var LS_GREETING = "fag-admin-greeting-v1";
+
+  function load(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { return false; }
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    var el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3400);
+  }
+
+  /* ---- Section tabs ---- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  function showPanel(name, pushHash) {
+    var found = false;
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-panel") === name;
+      if (on) found = true;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (!found) name = "overview";
+    document.querySelectorAll(".panel").forEach(function (p) {
+      p.classList.toggle("active", p.id === "panel-" + name);
+    });
+    if (pushHash) { try { history.replaceState(null, "", "#" + name); } catch (e) {} }
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener("click", function () { showPanel(t.getAttribute("data-panel"), true); });
+  });
+  if (location.hash) showPanel(location.hash.slice(1), false);
+
+  /* ---- Business settings ---- */
+  var settings = load(LS_SETTINGS, {});
+  var fields = {
+    open: "setOpen", close: "setClose", sunOpen: "setSunOpen", sunClose: "setSunClose",
+    ring: "setRing", shopPhone: "setShopPhone",
+    alertWhatsApp: "setAlertWhatsApp", alertEmail: "setAlertEmail"
+  };
+  Object.keys(fields).forEach(function (key) {
+    if (settings[key] != null) document.getElementById(fields[key]).value = settings[key];
+  });
+  var settingSwitches = Array.prototype.slice.call(document.querySelectorAll("[data-setting]"));
+  settingSwitches.forEach(function (sw) {
+    var key = sw.getAttribute("data-setting");
+    if (settings[key] != null) sw.setAttribute("aria-checked", settings[key] ? "true" : "false");
+    sw.addEventListener("click", function () {
+      sw.setAttribute("aria-checked", sw.getAttribute("aria-checked") === "true" ? "false" : "true");
+    });
+  });
+  document.getElementById("settingsForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    Object.keys(fields).forEach(function (key) {
+      settings[key] = document.getElementById(fields[key]).value.trim();
+    });
+    settingSwitches.forEach(function (sw) {
+      settings[sw.getAttribute("data-setting")] = sw.getAttribute("aria-checked") === "true";
+    });
+    if (save(LS_SETTINGS, settings)) {
+      toast("Settings saved on this device. They go live for the business once phone routing is connected.");
+    } else {
+      toast("Could not save on this device — please try again.");
+    }
+  });
+
+  /* ---- Team & permissions ---- */
+  var PERMISSIONS = [
+    { key: "customers", label: "See customers", why: "Names, phone numbers and requests" },
+    { key: "quotations", label: "Send quotations", why: "Type the price and send it to the customer" },
+    { key: "reports", label: "See reports", why: "Calls, customers, quotations and jobs numbers" },
+    { key: "settings", label: "Change settings & team", why: "Hours, routing and who can do what" }
+  ];
+  var ROLE_LABEL = { owner: "Owner", manager: "Manager", technician: "Technician" };
+  var ROLE_DEFAULTS = {
+    owner:      { customers: true,  quotations: true,  reports: true,  settings: true },
+    manager:    { customers: true,  quotations: true,  reports: true,  settings: false },
+    technician: { customers: true,  quotations: true,  reports: false, settings: false }
+  };
+  var people = load(LS_PEOPLE, null);
+  if (!Array.isArray(people) || !people.length) {
+    people = [
+      { id: "owner", name: "You", role: "owner", perms: Object.assign({}, ROLE_DEFAULTS.owner) },
+      { id: "manager-1", name: "Manager", role: "manager", perms: Object.assign({}, ROLE_DEFAULTS.manager) },
+      { id: "tech-1", name: "Technician", role: "technician", perms: Object.assign({}, ROLE_DEFAULTS.technician) }
+    ];
+  }
+  var peopleList = document.getElementById("peopleList");
+
+  function renderPeople() {
+    peopleList.innerHTML = "";
+    people.forEach(function (person) {
+      var card = document.createElement("div");
+      card.className = "person";
+
+      var head = document.createElement("div");
+      head.className = "person-head";
+      var name = document.createElement("span");
+      name.className = "person-name";
+      name.textContent = person.name;
+      var badge = document.createElement("span");
+      badge.className = "badge " + (person.role === "owner" ? "red" : "off");
+      badge.textContent = ROLE_LABEL[person.role] || person.role;
+      head.appendChild(name);
+      head.appendChild(badge);
+      card.appendChild(head);
+
+      if (person.role === "owner") {
+        var note = document.createElement("p");
+        note.className = "muted small";
+        note.style.marginTop = "8px";
+        note.textContent = "Owner has full control — these stay on.";
+        card.appendChild(note);
+      }
+
+      PERMISSIONS.forEach(function (perm) {
+        var row = document.createElement("div");
+        row.className = "switch-row";
+        var text = document.createElement("div");
+        var what = document.createElement("div");
+        what.className = "what";
+        what.textContent = perm.label;
+        var why = document.createElement("div");
+        why.className = "why";
+        why.textContent = perm.why;
+        text.appendChild(what);
+        text.appendChild(why);
+
+        var sw = document.createElement("button");
+        sw.type = "button";
+        sw.className = "switch";
+        sw.setAttribute("role", "switch");
+        sw.setAttribute("aria-checked", person.perms[perm.key] ? "true" : "false");
+        sw.setAttribute("aria-label", perm.label + " for " + person.name);
+        if (person.role === "owner") sw.disabled = true;
+        sw.addEventListener("click", function () {
+          person.perms[perm.key] = !person.perms[perm.key];
+          sw.setAttribute("aria-checked", person.perms[perm.key] ? "true" : "false");
+          save(LS_PEOPLE, people);
+          toast("Permission saved on this device for " + person.name + ".");
+        });
+
+        row.appendChild(text);
+        row.appendChild(sw);
+        card.appendChild(row);
+      });
+
+      if (person.role !== "owner") {
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn btn-plain btn-small";
+        remove.style.marginTop = "14px";
+        remove.textContent = "Remove " + person.name;
+        remove.addEventListener("click", function () {
+          people = people.filter(function (p) { return p.id !== person.id; });
+          save(LS_PEOPLE, people);
+          renderPeople();
+          toast(person.name + " removed on this device.");
+        });
+        card.appendChild(remove);
+      }
+
+      peopleList.appendChild(card);
+    });
+  }
+  renderPeople();
+
+  document.getElementById("addPersonForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var nameInput = document.getElementById("newName");
+    var name = nameInput.value.trim();
+    if (!name) { toast("Please type the person's name first."); nameInput.focus(); return; }
+    var role = document.getElementById("newRole").value;
+    people.push({
+      id: "p-" + Date.now(),
+      name: name,
+      role: role,
+      perms: Object.assign({}, ROLE_DEFAULTS[role])
+    });
+    save(LS_PEOPLE, people);
+    renderPeople();
+    nameInput.value = "";
+    toast(name + " added as " + ROLE_LABEL[role] + " — saved on this device.");
+  });
+
+  /* ---- Reports period ---- */
+  var periodLabels = { today: "today", week: "this week", month: "this month" };
+  document.querySelectorAll(".period").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".period").forEach(function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      document.getElementById("repPeriodLabel").textContent =
+        periodLabels[btn.getAttribute("data-period")] || "today";
+      /* Numbers stay honestly at zero until real calls are connected. */
+    });
+  });
+
+  /* ---- Greeting ---- */
+  var greetingText = document.getElementById("greetingText");
+  var greetingPreview = document.getElementById("greetingPreview");
+  var savedGreeting = load(LS_GREETING, null);
+  if (savedGreeting) {
+    greetingText.value = savedGreeting;
+    greetingPreview.textContent = "“" + savedGreeting + "”";
+  }
+  greetingText.addEventListener("input", function () {
+    greetingPreview.textContent = "“" + greetingText.value.trim() + "”";
+  });
+  document.getElementById("greetingForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var text = greetingText.value.trim();
+    if (!text) { toast("Greeting cannot be empty."); return; }
+    if (!/AI/i.test(text)) {
+      toast("Please keep the words that tell the caller she is an AI.");
+      return;
+    }
+    save(LS_GREETING, text);
+    greetingPreview.textContent = "“" + text + "”";
+    toast("Greeting saved on this device. It goes live after a quick safety check.");
+  });
+})();
+</script>
+</body>
+</html>

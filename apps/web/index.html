@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Famous Auto Glass — Today's calls</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -184,6 +184,104 @@
   .msg-preview{background:rgba(28,124,60,.09);border-color:rgba(28,124,60,.25);border-radius:18px}
   .report-box .num{color:#AA0019}.report-box .lbl{color:#5c6470}.empty{color:#5c6470}
   @media (max-width:640px){header h1{font-size:26px}.card{padding:18px}}
+
+  /* ---- Phone-perfect pass (360-430px) + laptop polish. Layout only. ---- */
+  html,body{overflow-x:clip;max-width:100%}
+  input,button{max-width:100%}
+  .name,.car,.where,.money,.summary,.row .k,.row .v,.msg-preview{overflow-wrap:anywhere}
+  .card-top{min-width:0}.name{min-width:0}
+  .row .k{flex:0 1 44%}.row .v{flex:1 1 auto;min-width:0}
+  .tab,.filter,.stage,.step,.back-btn,.said-btn{min-height:44px}
+  .btn-call,.btn-plain,.btn-quote,.btn-wa,.listen-btn{min-height:52px}
+  #modeBanner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+  #modeBanner input{flex:1 1 130px;min-width:0;min-height:44px;font-size:16px}
+  #modeBanner button{min-height:44px;padding:10px 18px}
+  @media (hover:hover){
+    .card{transition:transform .18s ease,box-shadow .18s ease}
+    .card:hover{transform:translateY(-2px);box-shadow:0 20px 44px rgba(23,25,29,.14)}
+  }
+  @media (min-width:900px){
+    .topnav{margin:16px 28px 0}
+    header{padding:38px 28px 20px}
+    .live-banner{margin:0 28px}
+    .tabs,.controls{padding-left:28px;padding-right:28px}
+    .list{padding:16px 28px 36px;gap:18px}
+    .back-bar{padding:18px 28px 10px}
+    .block{margin:0 28px 16px}
+  }
+  @media (max-width:640px){
+    body{font-size:16px}
+    .topnav{top:8px;margin:8px 10px 0;padding:6px;gap:6px}
+    .topnav a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:11px 6px;font-size:15px;white-space:nowrap}
+    header{padding:14px 16px 8px}
+    header h1{font-size:25px;line-height:1.15}
+    header .sub{font-size:19px}
+    header .status-line{margin-top:10px;padding:10px 12px;font-size:15px;border-radius:14px}
+    header .counts{margin-top:8px;font-size:14px}
+    .live-banner{margin:2px 12px 0;padding:8px 8px;font-size:13px;line-height:1.35}
+    /* All 5 tabs visible in one row, no wrap, thumb height */
+    .tabs{grid-template-columns:repeat(5,1fr);gap:6px;padding:12px 12px 2px}
+    .tab{min-height:48px;padding:11px 2px;font-size:clamp(14px,3.9vw,16px);letter-spacing:-.2px;white-space:nowrap}
+    .controls{padding:10px 12px 0;gap:8px}
+    .search{min-height:52px;padding:13px 18px;font-size:16px}
+    .pipeline{gap:7px}
+    .stage{min-height:54px;padding:8px 2px;border-radius:16px}
+    .stage b{font-size:21px;line-height:1.1}
+    .stage span{font-size:13px}
+    /* Filters: one thumb-scroll row of big chips */
+    .filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .filters::-webkit-scrollbar{display:none}
+    .filter{flex:0 0 auto;min-height:44px;padding:10px 15px;font-size:15px;white-space:nowrap}
+    .list{padding:12px 12px calc(28px + env(safe-area-inset-bottom));gap:12px}
+    .card{padding:16px;border-radius:20px}
+    .urgent-line{font-size:15px}
+    .night-line{font-size:14.5px}
+    .name{font-size:21px;line-height:1.2}
+    .time{font-size:14px;padding-top:3px}
+    .car{font-size:17px;line-height:1.35}
+    .where,.money{font-size:15.5px;line-height:1.4}
+    .pill{margin-top:9px}
+    .assigned{font-size:14.5px}
+    .next-step{margin-top:10px;padding:10px 12px;font-size:15.5px;line-height:1.35}
+    .card-buttons{gap:9px;margin-top:12px}
+    .card-buttons .btn-call,.card-buttons .btn-plain{padding:14px 6px;font-size:16px;white-space:nowrap}
+    .empty{padding:34px 16px}
+    .report-grid{grid-template-columns:1fr 1fr;gap:10px;padding:0}
+    .report-box{padding:16px 10px;border-radius:20px}
+    .report-box .num{font-size:30px}
+    .report-box .lbl{font-size:14px}
+    /* Detail: sticky back pill under the floating nav, roomy blocks */
+    .detail{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+    .back-bar{position:sticky;top:72px;z-index:15;display:flex;align-items:center;margin:10px 12px 12px;padding:6px 8px;background:rgba(255,255,255,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(23,25,29,.09);border-radius:999px}
+    .back-btn{min-height:44px;padding:10px 14px;font-size:17px;white-space:nowrap}
+    .detail-title{margin-left:2px;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .block{margin:0 12px 12px;padding:16px;border-radius:20px}
+    .summary{font-size:18px;line-height:1.4}
+    .row{gap:12px;padding:8px 0}
+    .row .k,.row .v{font-size:15.5px}
+    .trust-chip{padding:7px 11px;font-size:13.5px}
+    .btn-wa{padding:15px 10px;font-size:17px}
+    .said-btn{min-height:48px}
+    .step{padding:11px 15px;font-size:15.5px}
+    .bottom-bar{gap:9px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+    .bottom-bar .btn-call,.bottom-bar .btn-quote{padding:15px 6px;font-size:16px;white-space:nowrap}
+    /* Sheets: label above input, no iOS zoom, big buttons */
+    .sheet{max-width:100%;padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+    .sheet h2{font-size:20px}
+    .price-row{flex-direction:column;align-items:stretch;gap:6px}
+    .price-row label{font-size:16px}
+    .price-row input{min-height:52px;font-size:18px}
+    #priceInput{font-size:22px}
+    .msg-preview{font-size:16px;line-height:1.5}
+    .sheet-buttons .btn-plain,.sheet-buttons .btn-call{padding:14px 6px;font-size:16px;white-space:nowrap}
+    .toast{bottom:calc(92px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}
+  }
+  @media (max-width:380px){
+    header h1{font-size:23px}
+    .card-buttons .btn-call,.card-buttons .btn-plain,
+    .bottom-bar .btn-call,.bottom-bar .btn-quote{font-size:15px}
+    .stage span{font-size:12.5px}
+  }
 </style>
 </head>
 <body>
@@ -191,6 +289,7 @@
   <nav class="topnav" aria-label="Main">
     <a href="/">Talk to AI</a>
     <a href="/dashboard" class="active">Technician screen</a>
+    <a href="/admin">Admin</a>
   </nav>
 
   <!-- LIST SCREEN -->
@@ -661,7 +760,7 @@ function teamSummary(r) {
   return plain("*Famous Auto Glass — New customer*\n" + r.summary +
     "\nName: " + r.name + "\nPhone: " + r.phone + "\nCar: " + r.car +
     "\nGlass: " + r.glass + "\nDamage: " + r.damage +
-    "\nVIN: " + (r.vin ? "…" + plain(r.vin).slice(-4) + (r.vinLabel === "ok" ? " (customer confirmed, full VIN on screen)" : " (PLEASE CHECK on screen)") : "Not given") +
+    "\nVIN ending: " + (r.vin ? "…" + plain(r.vin).replace(/[^A-Za-z0-9]/g, "").slice(-4) + (r.vinLabel === "ok" ? " (customer confirmed)" : " (PLEASE CHECK with customer)") : "Not given") +
     "\nCamera/ADAS: " + r.features.camera + " · Rain sensor: " + r.features.rain +
     " · Heated: " + r.features.heated + " · HUD: " + r.features.hud +
     "\nCity: " + r.city + (r.intersection ? ", near " + r.intersection : "") +
@@ -721,8 +820,9 @@ function openDetail(id) {
   currentId = id;
   var r = byId(id);
   var vinHtml;
-  if (r.vinLabel === "ok") vinHtml = r.vin + ' <span class="ok">✓ Customer confirmed it</span>';
-  else if (r.vinLabel === "check") vinHtml = r.vin + ' <span class="check">⚠ Please check this VIN</span>';
+  var vinMasked = r.vin ? "…" + String(r.vin).replace(/[^A-Za-z0-9]/g, "").slice(-4) : "";
+  if (r.vinLabel === "ok") vinHtml = vinMasked + ' <span class="ok">✓ Customer confirmed it</span>';
+  else if (r.vinLabel === "check") vinHtml = vinMasked + ' <span class="check">⚠ Please check this VIN with the customer</span>';
   else vinHtml = '<span class="check">VIN not given — ask if you need it</span><div class="call-note">VIN is 17 characters, on the dashboard or driver door. It helps quote the right glass.</div>';
   var emailHtml = r.email + (r.emailLabel === "ok"
     ? ' <span class="ok">✓ confirmed</span>'
@@ -754,7 +854,7 @@ function openDetail(id) {
       '<div class="row"><span class="k">Car</span><span class="v">' + r.car + '</span></div>' +
       '<div class="row"><span class="k">Glass needed</span><span class="v">' + r.glass + '</span></div>' +
       '<div class="row"><span class="k">Damage</span><span class="v">' + r.damage + '</span></div>' +
-      '<div class="row"><span class="k">VIN</span><span class="v">' + vinHtml + '</span></div>' +
+      '<div class="row"><span class="k">VIN (last 4)</span><span class="v">' + vinHtml + '</span></div>' +
       featureRow("Camera behind the mirror (lane assist / ADAS)?", r.features.camera) +
       featureRow("Rain sensor?", r.features.rain) +
       featureRow("Heated windshield?", r.features.heated) +

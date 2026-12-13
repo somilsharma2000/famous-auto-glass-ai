@@ -2,172 +2,203 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Famous Auto Glass — AI Receptionist</title>
 <meta name="description" content="Famous Auto Glass AI receptionist: it answers when the shop phone is not picked up, takes the customer's details, and your team calls back with a quotation.">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: #eef1f4; color: #1c2733; font-size: 17px; line-height: 1.5;
+  :root{
+    --red:#AA0019; --bg:#F5F5F6; --ink:#17191D; --muted:#5c6470;
+    --line:rgba(23,25,29,.1); --green:#1c7c3c;
   }
-  .page { max-width: 960px; margin: 0 auto; background: #f7f9fb; min-height: 100vh; box-shadow: 0 0 24px rgba(20,40,60,.12); }
-  header { background: #123a5c; color: #fff; padding: 26px 22px 20px; }
-  header h1 { font-size: 27px; font-weight: 800; letter-spacing: .2px; }
-  header .sub { font-size: 20px; font-weight: 600; margin-top: 4px; }
-  header .plain { margin-top: 12px; color: #d7e5f2; font-size: 17px; }
-  .live-banner { background: #e8f5ec; color: #1c5c33; text-align: center; font-size: 15px; font-weight: 700; padding: 10px 14px; border-bottom: 1px solid #bfe0cb; }
-  main { padding: 20px 18px 36px; display: flex; flex-direction: column; gap: 16px; }
-  section { background: #fff; border: 1px solid #dde6ee; border-radius: 16px; padding: 20px; }
-  section h2 { font-size: 21px; font-weight: 800; color: #123a5c; margin-bottom: 10px; }
-  section p { margin-bottom: 10px; }
-  section p:last-child { margin-bottom: 0; }
-  ul.plain-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-  ul.plain-list li { padding-left: 26px; position: relative; }
-  ul.plain-list li::before { content: "•"; position: absolute; left: 8px; color: #123a5c; font-weight: 800; }
-  .talk { text-align: center; }
-  .talk h2 { font-size: 24px; }
-  .voice-status {
-    background: #eef2f6; border: 1px solid #d5e0ea; border-radius: 12px;
-    padding: 14px; font-weight: 700; margin: 14px 0 10px; text-align: left;
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(900px 520px at 88% -5%,rgba(170,0,25,.13),transparent 60%),radial-gradient(700px 500px at -10% 35%,rgba(170,0,25,.06),transparent 55%),#F5F5F6;
+    color:#17191D;font-size:16px;line-height:1.5;overflow-x:hidden;
   }
-  .voice-status.ok { background: #e8f5ec; border-color: #bfe0cb; color: #1c5c33; }
-  .voice-status.warn { background: #fff8e6; border-color: #ecd9a0; color: #6b5310; }
-  .voice-note { color: #3c4f61; font-size: 16px; }
-  button { font-family: inherit; cursor: pointer; }
-  button:focus-visible, a:focus-visible { outline: 3px solid #7fb2dd; outline-offset: 2px; }
-  .btn-talk {
-    width: 100%; background: #1c7c3c; color: #fff; border: none; border-radius: 14px;
-    padding: 20px 16px; font-size: 22px; font-weight: 800; margin-top: 16px;
-  }
-  .btn-talk:disabled { background: #8fae99; cursor: wait; }
-  .call-controls { display: flex; gap: 10px; margin-top: 16px; }
-  .call-controls[hidden] { display: none; }
-  .btn-end {
-    flex: 1.2; background: #b3261e; color: #fff; border: none; border-radius: 12px;
-    padding: 16px 10px; font-size: 18px; font-weight: 800;
-  }
-  .btn-plain {
-    flex: 1; background: #fff; color: #123a5c; border: 2px solid #123a5c; border-radius: 12px;
-    padding: 16px 10px; font-size: 17px; font-weight: 700;
-  }
-  .btn-sound {
-    width: 100%; background: #123a5c; color: #fff; border: none; border-radius: 12px;
-    padding: 15px; font-size: 17px; font-weight: 800; margin-top: 12px;
-  }
-  .btn-sound[hidden] { display: none; }
-  .try-saying { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
-  .try-saying span { background: #f0f4f8; border-radius: 10px; padding: 11px 14px; font-size: 16px; }
-  .live-tag {
-    display: inline-block; background: #e8f5ec; color: #1c5c33; border: 1px solid #bfe0cb;
-    font-size: 14px; font-weight: 800; padding: 3px 11px; border-radius: 999px; margin-bottom: 12px;
-  }
-  .said { display: flex; flex-direction: column; gap: 12px; }
-  .said p { margin: 0; }
-  .said b { color: #123a5c; }
-  .request-card { border: 2px solid #d5e0ea; border-radius: 14px; padding: 16px; }
-  .request-card .name { font-size: 21px; font-weight: 800; }
-  .request-card .car { font-size: 18px; font-weight: 600; margin-top: 3px; }
-  .request-card .where { color: #3c4f61; margin-top: 3px; }
-  .pill { display: inline-block; font-size: 14px; font-weight: 800; padding: 3px 11px; border-radius: 999px; margin-top: 10px; background: #dcecfb; color: #14509c; }
-  .row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid #eef2f6; }
-  .row:last-child { border-bottom: none; }
-  .row .k { color: #5b6b7a; }
-  .row .v { font-weight: 700; text-align: right; }
-  .trust-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
-  .trust-chip{background:#eef2f6;border:1px solid #d5e0ea;color:#33506b;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:800}
-  .steps{display:flex;flex-direction:column;gap:14px}
-  .step-row{display:flex;gap:14px;align-items:flex-start}
-  .step-num{flex:0 0 38px;height:38px;border-radius:50%;background:#123a5c;color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center}
-  .emergency{background:#fdf1f0;border:1px solid #f0d2cf;color:#8c2b25;border-radius:12px;padding:12px 14px;font-weight:800;margin-top:14px}
-  .vin-help{color:#5b6b7a;font-size:15px}
-  .never { background: #fdf1f0; border-color: #f0d2cf; }
-  .never h2 { color: #8c2b25; }
-  .link-btn {
-    display: block; text-align: center; text-decoration: none; background: #123a5c; color: #fff;
-    border-radius: 12px; padding: 16px; font-size: 18px; font-weight: 800; margin-top: 14px;
-  }
-  footer { padding: 0 22px 30px; color: #5b6b7a; font-size: 15px; text-align: center; }
-  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
-  .topnav { display:flex; gap:10px; padding:12px 16px; background:#0d2c47; position:sticky; top:0; z-index:10; }
-  .topnav a { flex:1; text-align:center; text-decoration:none; font-weight:800; font-size:17px; padding:13px 8px; border-radius:12px; color:#d7e5f2; border:2px solid rgba(255,255,255,.35); }
-  .topnav a.active { background:#fff; color:#123a5c; border-color:#fff; }
-  .save-form{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-  .save-form label{font-weight:700;color:#123a5c}
-  .save-form input,.save-form select{width:100%;padding:13px;border:2px solid #d5e0ea;border-radius:10px;font-size:17px;font-family:inherit}
-  #saveLeadSection[hidden]{display:none}
-  @media (min-width:800px){ main{display:grid;grid-template-columns:1fr 1fr;align-items:start} .talk{grid-column:1/-1;order:-1} header{padding:34px 30px 24px} }
-
-  /* Client brand visual tokens: red #AA0019, bg #F5F5F6, ink #17191D */
-  body{background:radial-gradient(900px 520px at 88% -5%,rgba(170,0,25,.14),transparent 60%),radial-gradient(700px 500px at -10% 35%,rgba(170,0,25,.07),transparent 55%),#F5F5F6;color:#17191D}
-  .topnav{position:sticky;top:12px;z-index:20;margin:12px 14px 0;border-radius:999px;padding:8px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(23,25,29,.1);box-shadow:0 14px 36px rgba(23,25,29,.14)}
-  .topnav a{color:#17191D;border:none;border-radius:999px;padding:12px 8px}
-  .topnav a.active{background:#AA0019;color:#fff}
+  [hidden]{display:none!important}
+  .page{max-width:1060px;margin:0 auto;min-height:100vh}
   .accent{color:#AA0019}
-  button,.link-btn{border-radius:999px}
+  button{font-family:inherit;cursor:pointer}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(170,0,25,.55);outline-offset:2px}
 
-  .page{background:transparent;box-shadow:none}
-  header{background:transparent;color:#17191D;padding:36px 24px 24px}
-  header h1{font-size:36px;letter-spacing:-.5px} header .sub{color:#AA0019;font-size:23px}
-  header .plain{color:#454c57;max-width:720px}
-  .live-banner{margin:0 18px;border-radius:999px;background:rgba(28,124,60,.12);color:#1c5c33;border:1px solid rgba(28,124,60,.25)}
-  main{gap:20px;padding:22px 18px 44px}
-  section{background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);border-radius:24px;padding:28px;box-shadow:0 18px 44px rgba(23,25,29,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-  section h2{color:#17191D;font-size:25px;letter-spacing:-.3px}.talk h2{font-size:31px}
-  ul.plain-list li::before{color:#AA0019}
-  .voice-status{background:rgba(245,245,246,.9);border-color:rgba(23,25,29,.1);color:#17191D;border-radius:18px}
-  .voice-status.ok{background:rgba(28,124,60,.12);border-color:rgba(28,124,60,.3);color:#1c5c33}
-  .voice-note,.vin-help{color:#5c6470}
-  .btn-talk{background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;border-radius:999px;padding:24px 18px;font-size:25px;box-shadow:0 16px 36px rgba(170,0,25,.34)}
-  .btn-talk:disabled{background:#b8a7aa;box-shadow:none}
-  .btn-plain{background:#fff;color:#17191D;border:2px solid rgba(23,25,29,.2);border-radius:999px}
-  .btn-end{border-radius:999px}.btn-sound{background:#17191D;color:#fff;border-radius:999px}
-  .try-saying span{background:rgba(245,245,246,.95);border:1px solid rgba(23,25,29,.07);border-radius:16px}
-  .live-tag{background:rgba(170,0,25,.09);color:#AA0019;border-color:rgba(170,0,25,.25)}
+  /* Floating pill nav */
+  .topnav{position:sticky;top:12px;z-index:20;margin:12px 14px 0;border-radius:999px;padding:6px;display:flex;gap:6px;background:rgba(255,255,255,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 14px 36px rgba(23,25,29,.13)}
+  .topnav a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;text-decoration:none;font-weight:800;font-size:15.5px;padding:10px 6px;border-radius:999px;color:#17191D}
+  .topnav a.active{background:#AA0019;color:#fff}
+
+  /* Compact hero */
+  header{padding:22px 20px 4px}
+  header h1{font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.12}
+  header .sub{color:#AA0019;font-size:19px;font-weight:800;margin-top:2px}
+  header .plain{color:#454c57;font-size:16px;margin-top:8px;max-width:680px}
+  .live-banner{margin:14px 14px 0;border-radius:16px;background:rgba(28,124,60,.11);color:#1c5c33;border:1px solid rgba(28,124,60,.28);font-size:14.5px;font-weight:700;line-height:1.4;padding:10px 14px}
+  .live-banner .dot{color:var(--green)}
+
+  main{display:flex;flex-direction:column;gap:14px;padding:14px 12px 30px}
+  section{background:rgba(255,255,255,.74);border:1px solid rgba(255,255,255,.9);border-radius:24px;padding:22px;box-shadow:0 16px 40px rgba(23,25,29,.09);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);min-width:0;scroll-margin-top:84px}
+  .kicker{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#AA0019;background:rgba(170,0,25,.08);border:1px solid rgba(170,0,25,.18);border-radius:999px;padding:4px 11px;margin-bottom:9px}
+  section h2{font-size:23px;font-weight:800;letter-spacing:-.3px;line-height:1.22;margin-bottom:8px}
+  section p{margin-bottom:9px}
+  section p:last-child{margin-bottom:0}
+  .lede{color:#454c57;font-size:15.5px}
+  .lede a{color:#AA0019;font-weight:800;text-decoration:none;padding:4px 2px}
+
+  /* Talk */
+  .talk h2{font-size:27px}
+  .voice-status{background:rgba(245,245,246,.92);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:700;font-size:15.5px;margin:12px 0 8px}
+  .voice-status.ok{background:rgba(28,124,60,.11);border-color:rgba(28,124,60,.3);color:#1c5c33}
+  .voice-status.warn{background:#fff8e6;border-color:#ecd9a0;color:#6b5310}
+  .voice-note{color:var(--muted);font-size:15px}
+  .btn-talk{display:block;width:100%;min-height:58px;background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;border:none;border-radius:999px;padding:17px 18px;font-size:25px;font-weight:800;box-shadow:0 14px 32px rgba(170,0,25,.32);margin-top:14px}
+  .btn-talk:disabled{background:#b8a7aa;box-shadow:none;cursor:wait}
+  .call-controls{display:flex;gap:10px;margin-top:14px}
+  .btn-end{flex:1.15;min-height:52px;background:#b3261e;color:#fff;border:none;border-radius:999px;padding:13px 8px;font-size:16.5px;font-weight:800}
+  .btn-plain{flex:1;min-height:52px;background:#fff;color:#17191D;border:2px solid rgba(23,25,29,.22);border-radius:999px;padding:13px 8px;font-size:15.5px;font-weight:700}
+  .btn-sound{width:100%;min-height:52px;background:#17191D;color:#fff;border:none;border-radius:999px;padding:13px;font-size:16.5px;font-weight:800;margin-top:12px}
+  .disclosure{font-size:15px;color:#454c57;margin-top:12px;text-align:center}
+  .try-label{font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+  .try-saying{display:flex;flex-direction:column;gap:7px}
+  .try-saying span{background:rgba(245,245,246,.95);border:1px solid rgba(23,25,29,.07);border-radius:14px;padding:10px 13px;font-size:15px}
+  .trust-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+  .talk .trust-chips{justify-content:center}
+  .trust-chip{background:rgba(255,255,255,.88);border:1px solid rgba(23,25,29,.13);color:#333a44;border-radius:999px;padding:7px 12px;font-size:13.5px;font-weight:800;line-height:1.3}
+  .emergency{background:rgba(170,0,25,.08);border:1px solid rgba(170,0,25,.25);color:#8c0015;border-radius:16px;padding:11px 14px;font-weight:800;font-size:15px;margin-top:14px;text-align:center}
+
+  /* Confirm request form */
+  #saveLeadSection{margin-top:18px;border:2px solid rgba(170,0,25,.28);background:rgba(255,255,255,.88);border-radius:20px;padding:18px 16px;scroll-margin-top:84px}
+  #saveLeadSection h2{font-size:21px}
+  .save-form{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+  .save-form label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}
+  .save-form input,.save-form select{width:100%;min-height:50px;padding:12px 14px;border:2px solid rgba(23,25,29,.18);border-radius:14px;font-size:16px;font-family:inherit;background:#fff;color:#17191D}
+  .vin-help{color:var(--muted);font-size:14.5px;line-height:1.45}
+  #saveLeadStatus{font-weight:700;font-size:15px}
+  .link-btn{display:flex;align-items:center;justify-content:center;min-height:52px;text-align:center;text-decoration:none;background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;border-radius:999px;padding:14px 16px;font-size:16.5px;font-weight:800;margin-top:14px}
+
+  /* How it works */
+  .steps{display:flex;flex-direction:column;gap:15px;margin-top:4px}
+  .step-row{display:flex;gap:12px;align-items:flex-start}
+  .step-num{flex:0 0 32px;height:32px;border-radius:50%;background:#AA0019;color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .step-row p{font-size:15.5px;margin:0}
+
+  /* What AI collects */
+  .collect-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+  .collect-item{background:rgba(245,245,246,.95);border:1px solid rgba(23,25,29,.07);border-radius:14px;padding:11px 12px;font-size:15px;font-weight:700;line-height:1.35}
+  .collect-item small{display:block;font-weight:600;color:var(--muted);font-size:13.5px;margin-top:2px}
+  .collect-note{font-size:15px;color:#454c57;margin-top:12px}
+
+  /* How a call goes — chat bubbles */
+  .said{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+  .said p{margin:0;max-width:88%;padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.45}
+  .said p.ai{align-self:flex-start;background:#fff;border:1px solid rgba(23,25,29,.09);border-bottom-left-radius:5px}
+  .said p.cust{align-self:flex-end;background:rgba(170,0,25,.08);border:1px solid rgba(170,0,25,.14);border-bottom-right-radius:5px}
   .said b{color:#AA0019}
-  .request-card{background:rgba(255,255,255,.85);border:1px solid rgba(23,25,29,.1);border-radius:24px;padding:22px;box-shadow:0 12px 32px rgba(23,25,29,.08)}
-  .request-card .where,.row .k{color:#5c6470}.row{border-bottom-color:rgba(23,25,29,.08)}
-  .trust-chip{background:rgba(255,255,255,.85);border-color:rgba(23,25,29,.12);color:#333a44}
-  .step-num{background:#AA0019;color:#fff}
-  .never{background:rgba(170,0,25,.06);border-color:rgba(170,0,25,.2)}.never h2{color:#AA0019}
-  .emergency{background:rgba(170,0,25,.08);border-color:rgba(170,0,25,.25);color:#8c0015;border-radius:18px}
-  .link-btn{background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;border-radius:999px;padding:18px}
-  .save-form label{color:#17191D}
-  .save-form input,.save-form select{background:#fff;border-color:rgba(23,25,29,.18);color:#17191D;border-radius:16px}
-  footer{color:#6b7280}
-  @media (max-width:640px){header h1{font-size:30px}.talk h2{font-size:27px}section{padding:23px 19px}.btn-talk{font-size:23px;padding:22px 14px}}
+  .said p.cust b{color:#17191D}
+
+  /* What your team receives */
+  .request-card{background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 30px rgba(23,25,29,.08);margin-top:12px}
+  .request-card .name{font-size:20px;font-weight:800}
+  .request-card .car{font-size:16.5px;font-weight:700;margin-top:2px}
+  .request-card .where{color:var(--muted);font-size:15px;margin-top:2px}
+  .pill{display:inline-block;font-size:13.5px;font-weight:800;padding:4px 11px;border-radius:999px;margin-top:10px;background:#dcecfb;color:#14509c}
+  .rows{margin-top:12px}
+  .row{display:grid;grid-template-columns:118px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid rgba(23,25,29,.08);font-size:15px}
+  .row:last-child{border-bottom:none}
+  .row .k{color:var(--muted)}
+  .row .v{font-weight:700;text-align:right;overflow-wrap:anywhere}
+
+  /* Never promise */
+  .never{background:rgba(170,0,25,.055);border-color:rgba(170,0,25,.2)}
+  .never h2{color:#AA0019}
+  ul.plain-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+  ul.plain-list li{padding-left:24px;position:relative;font-size:15.5px}
+  ul.plain-list li::before{content:"✕";position:absolute;left:2px;color:#AA0019;font-weight:800;font-size:14px}
+  .never .lang{margin-top:12px;font-size:15.5px}
+
+  footer{padding:2px 20px 34px;color:#6b7280;font-size:14.5px;text-align:center;line-height:1.55}
+  footer a{color:#AA0019;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+
+  /* Sticky bottom Talk bar — phone only */
+  .talk-bar{display:none}
+
+  /* Phone: 360–430px first */
+  @media (max-width:699px){
+    header{padding:18px 18px 2px}
+    header h1{font-size:27px}
+    header .sub{font-size:16.5px}
+    header .plain{font-size:15.5px;margin-top:6px}
+    .live-banner{margin:12px 12px 0;font-size:14px;padding:9px 12px}
+    main{gap:12px;padding:12px 12px calc(104px + env(safe-area-inset-bottom))}
+    section{padding:18px 16px}
+    section h2{font-size:21px}
+    .talk h2{font-size:23px}
+    .btn-talk{font-size:20px;min-height:56px;padding:15px 14px}
+    .call-controls{flex-direction:column}
+    .btn-end,.btn-plain{width:100%}
+    .row{grid-template-columns:104px 1fr}
+    footer{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+    .talk-bar{
+      display:block;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;
+      background:rgba(255,255,255,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      border:1px solid var(--line);border-radius:999px;padding:7px;
+      box-shadow:0 16px 40px rgba(23,25,29,.22);
+      transition:transform .25s ease,opacity .25s ease;
+    }
+    .talk-bar.bar-hidden{transform:translateY(120%);opacity:0;pointer-events:none}
+    .talk-bar button{width:100%;min-height:54px;border:none;border-radius:999px;background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;font-size:19px;font-weight:800;box-shadow:0 10px 26px rgba(170,0,25,.3)}
+    .talk-bar button:disabled{background:#b8a7aa;box-shadow:none}
+  }
+  @media (max-width:380px){
+    .collect-grid{grid-template-columns:1fr 1fr;gap:7px}
+    .collect-item{font-size:14.5px;padding:10px}
+    .topnav a{font-size:14.5px}
+  }
+
+  /* Laptop: premium two-column, Talk stays in view */
+  @media (min-width:860px){
+    header{padding:34px 28px 6px}
+    header h1{font-size:42px}
+    header .sub{font-size:22px}
+    header .plain{font-size:17px}
+    .live-banner{margin:16px 28px 0;border-radius:999px;text-align:center}
+    main{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start;padding:20px 28px 40px;
+      grid-template-areas:"talk how" "talk collects" "call team" "never never"}
+    .talk{grid-area:talk;position:sticky;top:84px}
+    .how{grid-area:how}.collects{grid-area:collects}
+    .callgoes{grid-area:call}.team{grid-area:team}.never{grid-area:never}
+    section{padding:26px}
+    .btn-talk:hover,.link-btn:hover{filter:brightness(1.07)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .talk-bar{transition:none}
+  }
 </style>
 </head>
 <body>
 <div class="page">
   <nav class="topnav" aria-label="Main">
-    <a href="/" class="active">Talk to AI</a>
+    <a href="/" class="active" aria-current="page">Talk to AI</a>
     <a href="/dashboard">Technician screen</a>
+    <a href="/admin">Admin</a>
   </nav>
 
   <header>
     <h1>Famous <span class="accent">Auto Glass</span></h1>
     <div class="sub">AI Receptionist</div>
-    <p class="plain">When nobody can pick up the shop phone, the AI receptionist
-      answers, takes the customer's details, and your team calls back with a quotation.
-      Designed so missed calls are answered and saved as a request for your team.</p>
+    <p class="plain">Answers when nobody can pick up the shop phone, takes the
+      customer's details, and your team calls back with a quotation.</p>
   </header>
-  <div class="live-banner">● AI receptionist is on — shop phone rings first, AI answers if nobody picks up</div>
+  <div class="live-banner"><span class="dot">●</span> AI receptionist is on — shop phone rings first, AI answers if nobody picks up</div>
 
   <main>
 
-    <section aria-labelledby="how-heading">
-      <h2 id="how-heading">How it works <span class="accent">on your number</span></h2>
-      <div class="steps">
-        <div class="step-row"><div class="step-num">1</div><p><strong>Your phone rings first.</strong> In shop hours your team gets the first seconds to answer (final ring time confirmed on your carrier). Sunday hours work the same way, until 4 PM. After hours, the AI answers straight away.</p></div>
-        <div class="step-row"><div class="step-num">2</div><p><strong>If nobody answers, the AI picks up</strong> and takes the essentials — name, phone, city, car, glass needed, home visit or shop visit, insurance or paying themselves. Email and VIN only if the customer has them handy.</p></div>
-        <div class="step-row"><div class="step-num">3</div><p><strong>Your team gets the request in simple words</strong> on the technician screen and calls the customer back with the quotation. The price is always yours to give.</p></div>
-      </div>
-    </section>
-
-    <section class="talk" aria-labelledby="talk-heading">
+    <section class="talk" id="talkSection" aria-labelledby="talk-heading">
+      <span class="kicker">1 · Talk to AI</span>
       <h2 id="talk-heading">Talk to the <span class="accent">AI receptionist</span></h2>
-      <p>Talk to her right here in your browser, or call the shop number.</p>
+      <p class="lede">Talk to her right here in your browser, or call the shop
+        number <a href="tel:+16475130423">647-513-0423</a>.</p>
       <div class="voice-status" id="voiceStatus" role="status" aria-live="polite">
         Connecting to the AI receptionist…
       </div>
@@ -179,14 +210,18 @@
       </div>
       <button class="btn-sound" id="soundBtn" type="button" hidden>Tap to hear the AI</button>
       <div id="agentAudio" aria-hidden="true"></div>
+      <p class="disclosure">She will tell you she is an AI. Your technician
+        always confirms the price and the time.</p>
+
       <div id="saveLeadSection" hidden>
-        <h2 style="margin-top:18px">Confirm your request</h2>
-        <p>Check the details and fix anything wrong, then send your request.
+        <span class="kicker">Confirm your request</span>
+        <h2>Confirm your request</h2>
+        <p class="lede">Check the details and fix anything wrong, then send your request.
           Your team will see it on the technician screen and call you back with a quotation.</p>
         <p id="transcriptPreview" class="voice-note"></p>
         <div class="save-form">
           <label>Name <input id="leadName" autocomplete="off" placeholder="Your name"></label>
-          <label>Callback phone <input id="leadPhone" autocomplete="off" placeholder="416-555-0100"></label>
+          <label>Callback phone <input id="leadPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="416-555-0100"></label>
           <label>Car <input id="leadCar" autocomplete="off" placeholder="2019 Toyota Corolla"></label>
           <label>Glass / damage <input id="leadGlass" autocomplete="off" placeholder="Windshield cracked"></label>
           <p class="vin-help">VIN helps the technician quote the right glass. It is 17 characters, on the dashboard or driver door — only if you have it handy, the team can confirm it later.</p>
@@ -197,10 +232,12 @@
           <a class="link-btn" href="/dashboard">Open technician screen</a>
         </div>
       </div>
+
+      <p class="try-label">Try saying</p>
       <div class="try-saying" aria-label="Things you can say">
-        <span>Try saying: “My windshield cracked on the highway.”</span>
-        <span>Or: “Someone broke my car window last night.”</span>
-        <span>Or ask: “How much will it cost?” — she will not guess a price.</span>
+        <span>“My windshield cracked on the highway.”</span>
+        <span>“Someone broke my car window last night.”</span>
+        <span>“How much will it cost?” — she will not guess a price.</span>
       </div>
       <div class="trust-chips">
         <span class="trust-chip">✓ Call not recorded</span>
@@ -210,42 +247,69 @@
       <p class="emergency">If anyone is injured or in immediate danger, please call 911 first.</p>
     </section>
 
-    <section id="callExample" aria-labelledby="call-heading">
-      <span class="live-tag">● How a call goes</span>
+    <section class="how" aria-labelledby="how-heading">
+      <span class="kicker">2 · How it works</span>
+      <h2 id="how-heading">How it works <span class="accent">on your number</span></h2>
+      <div class="steps">
+        <div class="step-row"><div class="step-num">1</div><p><strong>Your phone rings first.</strong> In shop hours your team gets the first seconds to answer (final ring time confirmed on your carrier). Sunday hours work the same way, until 4 PM. After hours, the AI answers straight away.</p></div>
+        <div class="step-row"><div class="step-num">2</div><p><strong>If nobody answers, the AI picks up</strong> and takes the essentials — name, phone, city, car, glass needed, home visit or shop visit, insurance or paying themselves. Email and VIN only if the customer has them handy.</p></div>
+        <div class="step-row"><div class="step-num">3</div><p><strong>Your team gets the request in simple words</strong> on the technician screen and calls the customer back with the quotation. The price is always yours to give.</p></div>
+      </div>
+    </section>
+
+    <section class="collects" aria-labelledby="collects-heading">
+      <span class="kicker">3 · What AI collects</span>
+      <h2 id="collects-heading">What the AI <span class="accent">collects</span></h2>
+      <div class="collect-grid">
+        <div class="collect-item">Name</div>
+        <div class="collect-item">Callback phone<small>Read back to check it</small></div>
+        <div class="collect-item">City</div>
+        <div class="collect-item">Car<small>Year, make and model</small></div>
+        <div class="collect-item">Glass needed<small>And what happened to it</small></div>
+        <div class="collect-item">Home visit or shop visit</div>
+        <div class="collect-item">Insurance or paying themselves</div>
+        <div class="collect-item">Email and VIN<small>Only if handy — never forced</small></div>
+      </div>
+      <p class="collect-note">One question at a time. She reads the details back
+        before finishing, and the call is not recorded.</p>
+    </section>
+
+    <section class="callgoes" id="callExample" aria-labelledby="call-heading">
+      <span class="kicker">4 · How a call goes</span>
       <h2 id="call-heading">How a call goes</h2>
       <div class="said">
-        <p><b>AI:</b> “Hi, thanks for calling Famous Auto Glass. I'm the AI
+        <p class="ai"><b>AI:</b> “Hi, thanks for calling Famous Auto Glass. I'm the AI
           receptionist. How can I help with your vehicle glass today?”</p>
-        <p><b>Customer:</b> “A stone hit my windshield. There's a long crack.”</p>
-        <p><b>AI:</b> “Oh no, sorry to hear that. I'll take a few details and the
+        <p class="cust"><b>Customer:</b> “A stone hit my windshield. There's a long crack.”</p>
+        <p class="ai"><b>AI:</b> “Oh no, sorry to hear that. I'll take a few details and the
           team will call you back with a quotation. What's your name?”</p>
-        <p><b>Customer:</b> “Maria.”</p>
-        <p><b>AI:</b> “Thanks, Maria. What's the best number to call you back on?”</p>
-        <p><b>Customer:</b> “416-555-0184.”</p>
-        <p><b>AI:</b> “Got it — 4-1-6, 5-5-5, 0-1-8-4. Did I get that right?”</p>
-        <p><b>Customer:</b> “Yes.”</p>
-        <p><b>AI:</b> “Which car is it — year, make and model?”</p>
-        <p><b>Customer:</b> “2019 Toyota Corolla. I'm in Toronto.”</p>
-        <p><b>AI:</b> “Would you like the team to come to you, or will you come
+        <p class="cust"><b>Customer:</b> “Maria.”</p>
+        <p class="ai"><b>AI:</b> “Thanks, Maria. What's the best number to call you back on?”</p>
+        <p class="cust"><b>Customer:</b> “416-555-0184.”</p>
+        <p class="ai"><b>AI:</b> “Got it — 4-1-6, 5-5-5, 0-1-8-4. Did I get that right?”</p>
+        <p class="cust"><b>Customer:</b> “Yes.”</p>
+        <p class="ai"><b>AI:</b> “Which car is it — year, make and model?”</p>
+        <p class="cust"><b>Customer:</b> “2019 Toyota Corolla. I'm in Toronto.”</p>
+        <p class="ai"><b>AI:</b> “Would you like the team to come to you, or will you come
           to the shop?”</p>
-        <p><b>Customer:</b> “Come to my home.”</p>
-        <p><b>AI:</b> “Is this through insurance, or are you paying yourself?”</p>
-        <p><b>Customer:</b> “I'm paying myself. How much will it be?”</p>
-        <p><b>AI:</b> “I wish I could — it depends on the glass, and I don't want
+        <p class="cust"><b>Customer:</b> “Come to my home.”</p>
+        <p class="ai"><b>AI:</b> “Is this through insurance, or are you paying yourself?”</p>
+        <p class="cust"><b>Customer:</b> “I'm paying myself. How much will it be?”</p>
+        <p class="ai"><b>AI:</b> “I wish I could — it depends on the glass, and I don't want
           to guess wrong. The technician confirms the exact price.”</p>
-        <p><b>AI:</b> “If you have the VIN handy, it helps the technician quote
+        <p class="ai"><b>AI:</b> “If you have the VIN handy, it helps the technician quote
           the right glass — only if it's easy to find.”</p>
-        <p><b>Customer:</b> “I don't have it with me.”</p>
-        <p><b>AI:</b> “No problem, the technician can confirm it later. So: Maria,
+        <p class="cust"><b>Customer:</b> “I don't have it with me.”</p>
+        <p class="ai"><b>AI:</b> “No problem, the technician can confirm it later. So: Maria,
           2019 Toyota Corolla, windshield cracked, home visit in Toronto, paying
           yourself. Did I get everything right?”</p>
       </div>
     </section>
 
-    <section aria-labelledby="request-heading">
-      <span class="live-tag">● Quotation request</span>
+    <section class="team" aria-labelledby="request-heading">
+      <span class="kicker">5 · Quotation request</span>
       <h2 id="request-heading">What your team receives</h2>
-      <p>After the call, the request appears on the technician screen in simple words.
+      <p class="lede">After the call, the request appears on the technician screen in simple words.
         Your technician taps one button to call the customer, and types only
         the price to send the quotation.</p>
       <div class="request-card">
@@ -253,8 +317,8 @@
         <div class="car">2019 Toyota Corolla — Windshield cracked</div>
         <div class="where">Toronto, near Danforth Ave &amp; Victoria Park Ave · Come to customer</div>
         <span class="pill">● New</span>
-        <div class="trust-chips" style="justify-content:flex-start"><span class="trust-chip">✓ Not recorded</span><span class="trust-chip">✓ Read back</span><span class="trust-chip">✓ Technician confirms price</span></div>
-        <div style="margin-top:12px">
+        <div class="trust-chips"><span class="trust-chip">✓ Not recorded</span><span class="trust-chip">✓ Read back</span><span class="trust-chip">✓ Technician confirms price</span></div>
+        <div class="rows">
           <div class="row"><span class="k">Phone</span><span class="v">416-555-0184 ✓ read back on the call</span></div>
           <div class="row"><span class="k">VIN</span><span class="v">Not given — technician to confirm</span></div>
           <div class="row"><span class="k">Paying</span><span class="v">Customer paying</span></div>
@@ -266,6 +330,7 @@
     </section>
 
     <section class="never" aria-labelledby="never-heading">
+      <span class="kicker">6 · Clear limits</span>
       <h2 id="never-heading">What she will never promise</h2>
       <ul class="plain-list">
         <li>No exact price — the quotation always comes from your technician.</li>
@@ -275,16 +340,20 @@
           to connect the caller to your team; after hours she marks it for
           priority callback — she never pretends someone is available.</li>
       </ul>
-      <p style="margin-top:12px">She speaks English. More languages are added only after proper testing.</p>
+      <p class="lang">She speaks English. More languages are added only after proper testing.</p>
     </section>
 
   </main>
 
   <footer>
-    Famous Auto Glass · Toronto &amp; GTA · Shop phone 647-513-0423<br>
+    Famous Auto Glass · Toronto &amp; GTA · Shop phone <a href="tel:+16475130423">647-513-0423</a><br>
     AI answers when the shop phone is not picked up — your team always gives the final quotation.
   </footer>
 
+</div>
+
+<div class="talk-bar bar-hidden" id="talkBar">
+  <button id="talkBarBtn" type="button">Talk to AI</button>
 </div>
 
 <!-- Voice config -->

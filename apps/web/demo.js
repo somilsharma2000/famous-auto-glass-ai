@@ -178,7 +178,8 @@
   var els = {};
   ["talkBtn", "endBtn", "muteBtn", "soundBtn", "voiceStatus", "voiceNote",
    "callControls", "agentAudio", "callExample", "saveLeadSection",
-   "transcriptPreview", "saveLeadBtn", "saveLeadStatus"].forEach(function (id) {
+   "transcriptPreview", "saveLeadBtn", "saveLeadStatus",
+   "talkBar", "talkBarBtn", "talkSection"].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
 
@@ -194,9 +195,23 @@
     els.voiceStatus.className = "voice-status" + (kind ? " " + kind : "");
   }
 
+  /* Sticky phone Talk bar mirrors call state; it never ends a call. */
+  var talkBtnVisible = true;
+  var saveFormVisible = false;
+  function syncTalkBar() {
+    if (!els.talkBar || !els.talkBarBtn) return;
+    els.talkBarBtn.disabled = busy && !room;
+    els.talkBarBtn.textContent = room
+      ? "● On call — tap for controls"
+      : busy ? "Connecting…" : "Talk to AI";
+    els.talkBar.classList.toggle("bar-hidden",
+      !room && (talkBtnVisible || saveFormVisible));
+  }
+
   function showControls(on) {
     els.callControls.hidden = !on;
     els.talkBtn.hidden = on;
+    syncTalkBar();
   }
 
   function resetCall(message, kind) {
@@ -242,6 +257,7 @@
 
     busy = true;
     els.talkBtn.disabled = true;
+    syncTalkBar();
     setStatus("Connecting… your browser will ask for microphone permission.", "");
 
     requestToken(cfg)
@@ -360,6 +376,26 @@
   });
 
   els.talkBtn.addEventListener("click", startCall);
+  if (els.talkBarBtn) els.talkBarBtn.addEventListener("click", function () {
+    if (els.talkSection) els.talkSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!room && !busy) startCall();
+  });
+  /* Hide the sticky bar while the main Talk button is on screen. */
+  if (els.talkBar && typeof IntersectionObserver !== "undefined") {
+    new IntersectionObserver(function (entries) {
+      talkBtnVisible = entries[0].isIntersecting;
+      syncTalkBar();
+    }, { threshold: 0.4 }).observe(els.talkBtn);
+    if (els.saveLeadSection) {
+      new IntersectionObserver(function (entries) {
+        saveFormVisible = entries[0].isIntersecting;
+        syncTalkBar();
+      }, { threshold: 0.15 }).observe(els.saveLeadSection);
+    }
+  } else if (els.talkBar) {
+    talkBtnVisible = false;
+    syncTalkBar();
+  }
   els.endBtn.addEventListener("click", function () {
     resetCall("Call ended. Please confirm your details below and send your request to the team.", ""); showSaveForm();
   });
