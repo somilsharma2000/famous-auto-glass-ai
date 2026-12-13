@@ -23,11 +23,11 @@ const { can, permissionsFor, LABELS } = require('./permissions');
 const wa = require('./whatsapp');
 
 const LEAD_TRANSITIONS = {
-  NEW: ['CONTACTED', 'NEEDS_REVIEW', 'UNREACHABLE', 'DUPLICATE_REVIEW', 'CANCELLED'],
+  NEW: ['CONTACTED', 'QUOTE_PENDING', 'NEEDS_REVIEW', 'UNREACHABLE', 'DUPLICATE_REVIEW', 'CANCELLED'],
   CONTACTED: ['QUOTE_PENDING', 'UNREACHABLE', 'CANCELLED'],
-  QUOTE_PENDING: ['QUOTE_SENT', 'APPROVED', 'DECLINED', 'CANCELLED'], // manual WhatsApp send then approval
-  QUOTE_SENT: ['APPROVED', 'DECLINED'],
-  APPROVED: ['CLOSED'],
+  QUOTE_PENDING: ['QUOTE_SENT', 'APPROVED', 'DECLINED', 'UNREACHABLE', 'CANCELLED'], // manual WhatsApp send then approval
+  QUOTE_SENT: ['APPROVED', 'DECLINED', 'UNREACHABLE', 'CANCELLED'],
+  APPROVED: ['CLOSED', 'CANCELLED'],
   DECLINED: ['CLOSED'],
   NEEDS_REVIEW: ['NEW', 'CANCELLED'],
   UNREACHABLE: ['CONTACTED', 'CLOSED'],
@@ -71,6 +71,7 @@ function openDb(path) {
       nearest_intersection TEXT, mobile_service INTEGER, paying TEXT,
       urgency_class TEXT NOT NULL DEFAULT 'normal', summary_two_lines TEXT,
       missing_fields TEXT NOT NULL DEFAULT '[]',
+      preferred_timing TEXT, message_consent INTEGER, assigned_to TEXT, follow_up_at TEXT,
       price_promised_by_ai INTEGER NOT NULL DEFAULT 0 CHECK (price_promised_by_ai = 0),
       is_demo INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -118,6 +119,9 @@ function openDb(path) {
   for (const col of ["delivery_status TEXT NOT NULL DEFAULT 'RECORDED_NOT_SENT'", 'sent_at TEXT']) {
     try { db.exec(`ALTER TABLE quotes ADD COLUMN ${col}`); } catch {}
   }
+  for (const col of ['preferred_timing TEXT','message_consent INTEGER','assigned_to TEXT','follow_up_at TEXT']) {
+    try { db.exec(`ALTER TABLE leads ADD COLUMN ${col}`); } catch {}
+  }
   for (const col of ['next_attempt_at TEXT']) {
     try { db.exec(`ALTER TABLE outbox ADD COLUMN ${col}`); } catch {}
   }
@@ -149,6 +153,7 @@ function leadRow(db, leadId, tenantId) {
   if (!r) return null;
   return { ...r, mobile_service: r.mobile_service === null ? null : !!r.mobile_service,
     price_promised_by_ai: !!r.price_promised_by_ai, is_demo: !!r.is_demo,
+    message_consent: r.message_consent === null || r.message_consent === undefined ? null : !!r.message_consent,
     missing_fields: safeJson(r.missing_fields, []),
     vehicle_features: safeJson(r.vehicle_features, {}) };
 }
@@ -371,7 +376,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             !optStr(b.summary_two_lines_plain, 500) || !optStr(b.language, 20) ||
             !optStr(b.intent, 40) || !optStr(b.source, 60) || !optStr(b.provider, 40) ||
             !optStr(b.vehicle_make, 60) || !optStr(b.vehicle_model, 60) ||
-            !optStr(b.vehicle_trim, 60) || !optStr(b.call_outcome, 40) ||
+            !optStr(b.vehicle_trim, 60) || !optStr(b.call_outcome, 40) || !optStr(b.preferred_timing, 120) ||
             !optStr(b.call_started_at_utc, 40) || !optStr(b.call_ended_at_utc, 40)) return bad('text field');
         if (b.is_demo !== undefined && typeof b.is_demo !== 'boolean') return bad('is_demo');
         if (b.vin_status && !VIN_STATUS.includes(b.vin_status)) return bad('vin_status');
@@ -385,6 +390,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             !(b.features && typeof b.features === 'object' && !Array.isArray(b.features))) return bad('features');
         if (b.mobile_service !== undefined && b.mobile_service !== null &&
             typeof b.mobile_service !== 'boolean') return bad('mobile_service');
+        if (b.message_consent !== undefined && b.message_consent !== null &&
+            typeof b.message_consent !== 'boolean') return bad('message_consent');
         const T = auth.tenant_id;
         const t = now();
         let result;
@@ -442,13 +449,15 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           const leadId = id();
           db.prepare(`INSERT INTO leads (id,tenant_id,call_id,customer_id,vehicle_id,status,intent,service_needed,
             glass_position,damage_type,city,nearest_intersection,mobile_service,paying,urgency_class,
-            summary_two_lines,missing_fields,price_promised_by_ai,is_demo,created_at,updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(leadId, T, callId, cust.id, vehicleId,
+            summary_two_lines,missing_fields,preferred_timing,message_consent,price_promised_by_ai,is_demo,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(leadId, T, callId, cust.id, vehicleId,
             'NEW', b.intent || 'quotation', b.service_needed || null, b.glass_position || null,
             b.damage_type || null, b.city || null, b.nearest_intersection || null,
             b.mobile_service === undefined || b.mobile_service === null ? null : (b.mobile_service ? 1 : 0),
             b.paying || null, b.urgency_class || 'normal', b.summary_two_lines_plain || null,
-            JSON.stringify(b.missing_fields || []), 0, b.is_demo ? 1 : 0, t, t);
+            JSON.stringify(b.missing_fields || []), b.preferred_timing || null,
+            b.message_consent === undefined || b.message_consent === null ? null : (b.message_consent ? 1 : 0),
+            0, b.is_demo ? 1 : 0, t, t);
           db.prepare(`INSERT INTO notifications (id,tenant_id,lead_id,channel,status,created_at)
             VALUES (?,?,?,?,'PENDING',?)`).run(id(), T, leadId, 'dashboard', t);
           const alertMsg = leadAlertText({ summary_two_lines: b.summary_two_lines_plain,
@@ -519,7 +528,10 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           leads_by_service: grp('SELECT service_needed k, COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 GROUP BY service_needed'),
           quotes_recorded: one('SELECT COUNT(*) n FROM quotes WHERE tenant_id=? AND lead_id IN (SELECT id FROM leads WHERE tenant_id=quotes.tenant_id AND is_demo=0)'),
           quotes_sent_confirmed: one("SELECT COUNT(*) n FROM quotes WHERE tenant_id=? AND lead_id IN (SELECT id FROM leads WHERE tenant_id=quotes.tenant_id AND is_demo=0) AND delivery_status='SENT'"),
-          jobs_booked: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND status IN ('APPROVED','CLOSED')"),
+          jobs_booked: one("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND lead_id IN (SELECT id FROM leads WHERE tenant_id=jobs.tenant_id AND is_demo=0) AND status<>'CANCELLED'"),
+          leads_approved: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND status='APPROVED'"),
+          follow_up_due: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND follow_up_at IS NOT NULL AND follow_up_at<=? AND status NOT IN ('CLOSED','CANCELLED','DECLINED')", now()),
+          unassigned_new: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND status='NEW' AND (assigned_to IS NULL OR assigned_to='')"),
           price_promised_by_ai: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND price_promised_by_ai=1 AND is_demo=0'),
         });
       }
@@ -537,8 +549,11 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           team_summary_text: summary,
           team_forward_url: wa.waLink('', summary),
           customer_quote_text: quote,
-          customer_whatsapp_url: wa.waLink(lead.customer_phone, quote),
-          note: 'Link opens WhatsApp with message ready. Technician taps Send. Not auto-sent.',
+          customer_whatsapp_url: lead.message_consent === false ? null : wa.waLink(lead.customer_phone, quote),
+          message_consent: lead.message_consent,
+          note: lead.message_consent === false
+            ? 'Customer said no to WhatsApp messages. Call them instead (CASL). Team forward still works.'
+            : 'Link opens WhatsApp with message ready. Technician taps Send. Not auto-sent.',
         });
       }
 
@@ -629,8 +644,9 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
         return send(res, 201, { quote_id: quoteId, price_cad: price, approved_by: auth.user_id,
           delivery: result,
-          customer_whatsapp_url: b.sent_via === 'whatsapp'
+          customer_whatsapp_url: b.sent_via === 'whatsapp' && lead.message_consent !== false
             ? wa.waLink(lead.customer_phone, wa.quoteTemplateText(lead, price)) : null,
+          message_consent: lead.message_consent,
           lead: leadRow(db, lead.id, auth.tenant_id) });
       }
 
@@ -648,13 +664,17 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             !optStr(b.service_needed, 80) || !optStr(b.glass_position, 80) ||
             !optStr(b.damage_type, 120) || !optStr(b.nearest_intersection, 200) ||
             !optStr(b.vehicle_make, 60) || !optStr(b.vehicle_model, 60) ||
-            !optStr(b.summary_two_lines, 500)) return bad('text field');
+            !optStr(b.summary_two_lines, 500) || !optStr(b.preferred_timing, 120) ||
+            !optStr(b.assigned_to, 120) || !optStr(b.follow_up_at, 40)) return bad('text field');
         if (b.paying !== undefined && b.paying !== null && !PAYING.includes(b.paying)) return bad('paying');
         if (b.vin && !(typeof b.vin === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/i.test(b.vin))) return bad('vin');
         if (b.vehicle_year !== undefined && b.vehicle_year !== null &&
             !(Number.isInteger(b.vehicle_year) && b.vehicle_year >= 1980 && b.vehicle_year <= 2100)) return bad('vehicle_year');
         if (b.mobile_service !== undefined && b.mobile_service !== null &&
             typeof b.mobile_service !== 'boolean') return bad('mobile_service');
+        if (b.message_consent !== undefined && b.message_consent !== null &&
+            typeof b.message_consent !== 'boolean') return bad('message_consent');
+        if (b.follow_up_at && Number.isNaN(Date.parse(b.follow_up_at))) return bad('follow_up_at');
         const changed = [];
         db.exec('BEGIN IMMEDIATE');
         try {
@@ -672,11 +692,13 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             changed.push(...custUpd.map(([k]) => k));
           }
           const leadUpd = ['service_needed', 'glass_position', 'damage_type', 'city',
-            'nearest_intersection', 'paying', 'summary_two_lines'].filter((k) => b[k] !== undefined);
+            'nearest_intersection', 'paying', 'summary_two_lines', 'preferred_timing',
+            'assigned_to', 'follow_up_at'].filter((k) => b[k] !== undefined);
           if (b.mobile_service !== undefined) leadUpd.push('mobile_service');
+          if (b.message_consent !== undefined) leadUpd.push('message_consent');
           if (leadUpd.length) {
             db.prepare(`UPDATE leads SET ${leadUpd.map((c) => c + '=?').join(',')}, updated_at=? WHERE id=? AND tenant_id=?`)
-              .run(...leadUpd.map((k) => k === 'mobile_service'
+              .run(...leadUpd.map((k) => (k === 'mobile_service' || k === 'message_consent')
                 ? (b[k] === null ? null : (b[k] ? 1 : 0)) : (b[k] || null)),
                 now(), lead.id, auth.tenant_id);
             changed.push(...leadUpd);
@@ -727,6 +749,59 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
         return send(res, 200, { quote_id: quote.id, delivery: 'sent_confirmed_by_technician',
           lead: leadRow(db, lead.id, auth.tenant_id) });
+      }
+
+      // POST /leads/:id/book — human-confirmed booking only (AI never books).
+      const mBook = path.match(/^\/leads\/([^/]+)\/book$/);
+      if (mBook && req.method === 'POST') {
+        if (!can(auth, 'leads.status')) return send(res, 403, { error: 'no permission: leads.status' });
+        const b = await readBody(req);
+        const lead = leadRow(db, mBook[1], auth.tenant_id);
+        if (!lead) return send(res, 404, { error: 'lead not found' });
+        if (lead.status !== 'APPROVED') return send(res, 409, { error: `cannot book from status ${lead.status}; customer must approve quotation first` });
+        if (!b.scheduled_for || Number.isNaN(Date.parse(b.scheduled_for))) return send(res, 400, { error: 'scheduled_for (date/time) required' });
+        if (!optStr(b.technician, 120)) return send(res, 400, { error: 'invalid technician' });
+        const existingJob = db.prepare("SELECT id FROM jobs WHERE tenant_id=? AND lead_id=? AND status<>'CANCELLED'").get(auth.tenant_id, lead.id);
+        if (existingJob) return send(res, 409, { error: 'job already booked for this lead', job_id: existingJob.id });
+        const quote = db.prepare('SELECT id FROM quotes WHERE tenant_id=? AND lead_id=? ORDER BY created_at DESC LIMIT 1').get(auth.tenant_id, lead.id);
+        const jobId = id();
+        db.prepare(`INSERT INTO jobs (id,tenant_id,lead_id,quote_id,status,scheduled_for,technician,created_at,updated_at)
+          VALUES (?,?,?,?, 'SCHEDULED', ?,?,?,?)`).run(jobId, auth.tenant_id, lead.id, quote ? quote.id : null,
+          b.scheduled_for, b.technician || null, now(), now());
+        audit(db, auth.tenant_id, auth.user_id, 'job_booked', 'job', jobId, { lead_id: lead.id });
+        return send(res, 201, { job_id: jobId, status: 'SCHEDULED', scheduled_for: b.scheduled_for, technician: b.technician || null, lead: leadRow(db, lead.id, auth.tenant_id) });
+      }
+      if (path === '/jobs' && req.method === 'GET') {
+        if (!can(auth, 'leads.view')) return send(res, 403, { error: 'no permission: leads.view' });
+        const rows = db.prepare(`SELECT jobs.*, customers.name AS customer_name, customers.phone AS customer_phone
+          FROM jobs LEFT JOIN leads ON leads.id=jobs.lead_id AND leads.tenant_id=jobs.tenant_id
+          LEFT JOIN customers ON customers.id=leads.customer_id AND customers.tenant_id=jobs.tenant_id
+          WHERE jobs.tenant_id=? ORDER BY jobs.scheduled_for ASC LIMIT 200`).all(auth.tenant_id);
+        return send(res, 200, { jobs: rows });
+      }
+      // DELETE /customers/:id — PIPEDA erasure, owner/settings only.
+      const mDel = path.match(/^\/customers\/([^/]+)$/);
+      if (mDel && req.method === 'DELETE') {
+        if (!can(auth, 'settings.manage')) return send(res, 403, { error: 'no permission: settings.manage' });
+        const cust = db.prepare('SELECT id FROM customers WHERE id=? AND tenant_id=?').get(mDel[1], auth.tenant_id);
+        if (!cust) return send(res, 404, { error: 'customer not found' });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          const leadIds = db.prepare('SELECT id FROM leads WHERE tenant_id=? AND customer_id=?').all(auth.tenant_id, cust.id).map(r=>r.id);
+          for (const lid of leadIds) {
+            db.prepare('DELETE FROM outbox WHERE tenant_id=? AND lead_id=?').run(auth.tenant_id, lid);
+            db.prepare('DELETE FROM notifications WHERE tenant_id=? AND lead_id=?').run(auth.tenant_id, lid);
+            db.prepare('DELETE FROM quotes WHERE tenant_id=? AND lead_id=?').run(auth.tenant_id, lid);
+            db.prepare('DELETE FROM jobs WHERE tenant_id=? AND lead_id=?').run(auth.tenant_id, lid);
+          }
+          db.prepare('DELETE FROM leads WHERE tenant_id=? AND customer_id=?').run(auth.tenant_id, cust.id);
+          db.prepare('DELETE FROM vehicles WHERE tenant_id=? AND customer_id=?').run(auth.tenant_id, cust.id);
+          db.prepare('DELETE FROM customer_activity WHERE tenant_id=? AND customer_id=?').run(auth.tenant_id, cust.id);
+          db.prepare('DELETE FROM customers WHERE tenant_id=? AND id=?').run(auth.tenant_id, cust.id);
+          audit(db, auth.tenant_id, auth.user_id, 'customer_erased', 'customer', cust.id, { leads_erased: leadIds.length });
+          db.exec('COMMIT');
+        } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+        return send(res, 200, { erased: true });
       }
 
       if (path === '/outbox/process' && req.method === 'POST') {

@@ -162,3 +162,26 @@ client a provider link; only the branded Talk link.
 
 Related: `RULES.md` · `MASTER-SPEC.md` · `REGULATIONS.md` ·
 `PROJECT-STATUS.md` · `FAILURE-REGISTER.md` · `MISSING-CHECKLIST.md`
+
+## 9. Working-model process audit (2026-12-13, Devil/Guardian/client/technician/owner)
+
+Step-by-step: what happens, what goes wrong, what to watch, benchmark, status.
+
+| # | Process step | Mistakes that happen here | Watch / benchmark (TARGET) | Status after audit |
+|---|---|---|---|---|
+| 1 | Customer dials shop number | Voicemail answers before AI; carrier ring-time ≠10s; busy/rejected path untested; Sunday start wrong | Human-first ~10s, AI greeting 11–15s, routing tests 100% on test number | Logic built+tested local; carrier proof OPEN (client) |
+| 2 | AI conversation | Robotic feel, 2 questions at once, price/insurance promise, VIN mis-heard, urgency misclass, language fake | One question, read-back phone/VIN, never-promise=0, 911=100%, p50 ≤1.5s | Scripts/guards tested; latency+feel OPEN (founder mic test) |
+| 3 | Lead saved | Call drop = lead lost; duplicate on retry; partial fields; preferred timing/consent not stored | Persistence 100% controlled, duplicates 0, partial lead always | FIXED: partial-lead, idempotency, preferred_timing + message_consent columns |
+| 4 | Technician alerted | Alert row ≠ delivered; night disturbance; VIN leaked in WhatsApp; no assignee/follow-up | Alert ≤60s, urgent immediate, night=morning list, no VIN in alert | Outbox+backoff built; assigned_to/follow_up_at + report counts FIXED; delivery proof OPEN |
+| 5 | Technician calls back / fixes details | Wrong number, stale sample cards, full VIN on screen | Card readable 3s, VIN masked …last4, edit audit-logged | Built; sample-vs-real labelling behind scenes OPEN until real leads |
+| 6 | Quotation | AI price, quote recorded≠sent, WhatsApp without consent (CASL), insurance $0 promise | Technician-only price, QUOTE_SENT only on confirm, explicit-no consent blocks WhatsApp link | FIXED consent gate (explicit no blocks; enquiry=implied consent to reply) |
+| 7 | Customer approves → booking | **Was broken: jobs table dead, no booking endpoint, report counted declined-closed as booked** | Book only from APPROVED, human-confirmed time, no double-book | FIXED: POST /leads/:id/book, GET /jobs, jobs_booked counts real jobs |
+| 8 | Job done / declined / unreachable | Dead-end statuses (QUOTE_SENT could not go unreachable/cancelled; NEW could not go quote-pending) | Every real outcome reachable, no forced fake steps | FIXED transitions widened |
+| 9 | Admin / owner control | Settings device-local, no login on admin page, permission leak | Owner changes without developer, RBAC 403 server-side, audit log | Permissions/reports built local; admin login+hosted settings OPEN |
+| 10 | Connections | Fake "connected" claims, provider revealed to client | Honest status per connection, provider hidden, one branded link | Admin connections honest; number/WhatsApp/hosting OPEN (client ID/payment) |
+| 11 | Reports | Invented/overcounted numbers (declined=booked), demo rows in counts | Every figure traceable, demo excluded, price-promised real count | FIXED booked count; follow-up-due + unassigned-new added |
+| 12 | Privacy / failure recovery | No erasure path (PIPEDA), PII in logs, crash mid-save, webhook unsigned | Erasure owner-only, atomic save, fail-closed webhooks, backup restore tested | FIXED DELETE /customers/:id; backup/legal review OPEN |
+
+Guardian verdict: process is now internally consistent local. Launch still
+blocked by external proof: founder voice test, carrier routing, hosted
+backend/Postgres+login, alert delivery, client confirmations, legal review.
