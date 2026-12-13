@@ -185,6 +185,23 @@
     </div>
   </div>
 
+  <!-- Fix details sheet -->
+  <div class="sheet-wrap" id="editWrap">
+    <div class="sheet">
+      <h2>Fix details</h2>
+      <div class="hint">Wrong name, number or glass? Fix it here. Simple words only.</div>
+      <div class="price-row"><label>Name</label><input id="editName" type="text"></div>
+      <div class="price-row"><label>Phone</label><input id="editPhone" type="tel"></div>
+      <div class="price-row"><label>City</label><input id="editCity" type="text"></div>
+      <div class="price-row"><label>Glass</label><input id="editGlass" type="text"></div>
+      <div class="price-row"><label>Damage</label><input id="editDamage" type="text"></div>
+      <div class="sheet-buttons">
+        <button class="btn-plain" onclick="closeEdit()">Go back</button>
+        <button class="btn-call" onclick="saveEdit()">Save fix</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 </div>
 
@@ -379,7 +396,9 @@ function mapLead(l) {
     phone: esc(l.customer_phone || ""), email: esc(l.customer_email || "Not given"),
     emailLabel: "check", messageOk: "Not told",
     callNote: "New customer request · AI did not quote any price",
-    listen: "recording off", said: []
+    listen: "recording off", said: [],
+    raw: { name: l.customer_name || "", phone: l.customer_phone || "", city: l.city || "",
+      glass: l.glass_position || l.service_needed || "", damage: l.damage_type || "" }
   };
 }
 function showLogin() {
@@ -563,6 +582,10 @@ function openDetail(id) {
       '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span></div>' +
 
     '<div class="block"><button class="btn-wa" onclick="forwardWhatsApp()">Forward on WhatsApp</button>' +
+      '<button class="said-btn" onclick="openEdit()">Fix details ›</button>' +
+      (r.apiStatus === "QUOTE_PENDING"
+        ? '<button class="btn-wa" onclick="confirmQuoteSent()">I sent the quotation on WhatsApp ✓</button>' +
+          '<div class="call-note">Tap this only after you tapped Send in WhatsApp.</div>' : "") +
       '<div class="call-note">Opens WhatsApp with the full request ready in simple words. You tap Send.</div></div>' +
     '<div class="block"><h3>THE CAR</h3>' +
       '<div class="row"><span class="k">Car</span><span class="v">' + r.car + '</span></div>' +
@@ -738,6 +761,44 @@ function sendQuote() {
   showToast("WhatsApp opened with quotation ready — tap Send there.");
 }
 
+function openEdit() {
+  var r = byId(currentId); var raw = r.raw || r;
+  document.getElementById("editName").value = raw.name || "";
+  document.getElementById("editPhone").value = raw.phone || r.phone || "";
+  document.getElementById("editCity").value = raw.city || "";
+  document.getElementById("editGlass").value = raw.glass || "";
+  document.getElementById("editDamage").value = raw.damage || "";
+  document.getElementById("editWrap").classList.add("open");
+}
+function closeEdit() { document.getElementById("editWrap").classList.remove("open"); }
+function saveEdit() {
+  var r = byId(currentId);
+  var vals = { customer_name: document.getElementById("editName").value.trim(),
+    customer_phone: document.getElementById("editPhone").value.trim(),
+    city: document.getElementById("editCity").value.trim(),
+    glass_position: document.getElementById("editGlass").value.trim(),
+    damage_type: document.getElementById("editDamage").value.trim() };
+  if (!vals.customer_phone) { showToast("Phone number cannot be empty."); return; }
+  if (apiMode) {
+    apiFetch("/leads/" + encodeURIComponent(r.id) + "/details",
+      { method: "PATCH", body: JSON.stringify(vals) })
+      .then(function() { closeEdit(); showToast("Details fixed and saved."); return refreshCurrent(); })
+      .catch(function(e) { showToast("Not saved: " + e.message); });
+    return;
+  }
+  r.name = esc(vals.customer_name) || r.name; r.phone = esc(vals.customer_phone);
+  r.city = esc(vals.city) || r.city; r.glass = esc(vals.glass_position) || r.glass;
+  r.damage = esc(vals.damage_type) || r.damage;
+  closeEdit(); openDetail(currentId); showToast("Demo: details fixed on this screen.");
+}
+function confirmQuoteSent() {
+  var r = byId(currentId);
+  if (!apiMode) { r.status = "Quotation sent"; openDetail(currentId); return; }
+  apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote/confirm-sent",
+    { method: "POST", body: "{}" })
+    .then(function() { showToast("Saved: quotation sent."); return refreshCurrent(); })
+    .catch(function(e) { showToast("Not saved: " + e.message); });
+}
 var toastTimer = null;
 function showToast(text) {
   var t = document.getElementById("toast");

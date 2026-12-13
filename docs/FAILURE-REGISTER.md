@@ -81,3 +81,13 @@ rollback tested · pilot/shadow first. Until then: demo/prototype only.
 | E6 | Demo copy over-promised (no call lost, Sunday 10 fact, person always, 2 questions at once) | Honest copy, Sunday 10-or-11 confirm, one question at a time, VIN mentioned | FIXED-LOCAL + test |
 | E7 | Demo token spend abuse (per-IP in-memory only, data publish) | Audio-only, canPublishData false; global budget/CAPTCHA still needed before public push | PARTIAL — OPEN |
 | E8 | Webhooks fail open without token; partial-lead drop loss; alert worker no scheduler/backoff | See QUALITY-FRAMEWORK gates G4/G5 | OPEN — next batch, gates real number |
+
+## F. Quality batch 2 — 2026-12-13 (Devil + client + technician)
+| # | Failure | Fix | Status |
+|---|---|---|---|
+| F1 | Webhook fail-open without token (E8) | Production: no token/public URL = 503 refuse | FIXED-LOCAL + test |
+| F2 | Partial lead lost on AI fail / caller drop <10s (E8) | Direct DB partial save idempotent by CallSid + alert outbox | FIXED-LOCAL + test |
+| F3 | Alert worker no scheduler/backoff (E8) | Scheduler (60s) + backoff 1/5/15/60m, FAILED after 5 | FIXED-LOCAL + test; hosted cron OPEN |
+| F4 | Demo spend abuse rotating IPs (E7) | Global daily cap DEMO_DAILY_CAP (default 200, per instance) | PARTIAL — provider cap OPEN |
+| F5 | Technician cannot fix wrong name/number/glass | Fix details sheet + PATCH /leads/:id/details, leads.edit, audit, VIN unverified | FIXED-LOCAL + test |
+| F6 | Quote stuck QUOTE_PENDING after WhatsApp send | "I sent it" confirm button + endpoint; never assumed sent | FIXED-LOCAL + test |

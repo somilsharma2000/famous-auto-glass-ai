@@ -247,6 +247,15 @@ function handleHumanResult(req, res) {
  */
 async function handleAiResult(req, res) {
   const status = String(req.body.DialCallStatus || '').toLowerCase();
+  const duration = parseInt(req.body.DialCallDuration || '', 10);
+  if (status === 'completed' && Number.isFinite(duration) && duration < 10) {
+    // Caller dropped within seconds: no details could be collected.
+    // Save partial lead (number only) so the customer is not lost.
+    recordCallOutcome(req.body, 'DROPPED_EARLY', { duration });
+    await Promise.allSettled([savePartialLead(req.body, 'caller_dropped_early'),
+      notifyTeam(req.body, 'missed_call_dropped_early')]);
+    return res.type('text/xml').send('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
+  }
   if (status === 'completed') {
     recordCallOutcome(req.body, 'COMPLETED');
     return res.type('text/xml').send('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>');
@@ -275,8 +284,16 @@ function recordCallOutcome(body, outcome, extra = {}) {
   console.log(JSON.stringify({ callSid: body.CallSid || null, outcome, ...extra }));
 }
 
+let partialLeadSaver = null;
+function setPartialLeadSaver(fn) { partialLeadSaver = fn; }
 async function savePartialLead(body, reason) {
-  // Real save via backend POST /calls (idempotent by CallSid, atomic).
+  // Same-process saver first (server injects direct DB save — no loopback
+  // HTTP needed, so a dropped call cannot be lost to missing API_URL).
+  if (partialLeadSaver && body.CallSid && body.From) {
+    try { return !!(await partialLeadSaver(body, reason)); }
+    catch (e) { console.error('partial lead direct save error', e.message); return false; }
+  }
+  // Else real save via backend POST /calls (idempotent by CallSid, atomic).
   // Returns true ONLY if backend confirmed. No API_URL = honest false.
   const c = config();
   if (!c.apiUrl || !c.apiToken || !body.CallSid || !body.From) {
@@ -329,6 +346,7 @@ module.exports = {
   handleHumanScreenResult,
   savePartialLead,
   setOutcomeRecorder,
+  setPartialLeadSaver,
   config,
   twimlRingHuman,
   twimlHumanScreen,

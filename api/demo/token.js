@@ -7,6 +7,7 @@
 const crypto = require("node:crypto");
 
 const hits = new Map(); // ip -> [timestamps]
+let globalDay = ''; let globalCount = 0; // spend brake across all IPs
 const LIMIT = 20;
 const WINDOW_MS = 3600e3;
 
@@ -42,6 +43,15 @@ module.exports = function handler(req, res) {
   if (recent.length >= LIMIT) {
     return send(res, 429, { error: "demo limit reached, try later" });
   }
+  // Global daily budget cap: rotating IPs cannot drain demo minutes.
+  // Honest limit: per serverless instance; provider-side cap still needed.
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  if (day !== globalDay) { globalDay = day; globalCount = 0; }
+  const dailyCap = Math.max(1, parseInt(process.env.DEMO_DAILY_CAP || '200', 10) || 200);
+  if (globalCount >= dailyCap) {
+    return send(res, 429, { error: "demo limit reached for today, try tomorrow" });
+  }
+  globalCount++;
   recent.push(nowMs);
   hits.set(ip, recent);
 

@@ -40,9 +40,11 @@ async function sendEmail({ to, subject, text }, cfg, fetchFn = fetch) {
 /** Process PENDING outbox rows. sender injectable for tests. */
 async function processOutbox(db, { env = process.env, sender = null, limit = 20 } = {}) {
   const cfg = emailConfig(env);
+  const nowIso = new Date().toISOString();
   const rows = db.prepare(
-    "SELECT * FROM outbox WHERE status='PENDING' AND channel='email' ORDER BY created_at LIMIT ?")
-    .all(limit);
+    `SELECT * FROM outbox WHERE status='PENDING' AND channel='email'
+     AND (next_attempt_at IS NULL OR next_attempt_at<=?) ORDER BY created_at LIMIT ?`)
+    .all(nowIso, limit);
   if (!sender && (!cfg.apiKey || !cfg.from)) {
     return { sent: 0, failed: 0, skipped_no_keys: rows.length, pending: rows.length };
   }
@@ -68,10 +70,23 @@ async function processOutbox(db, { env = process.env, sender = null, limit = 20 
     } catch (e) {
       failed++;
       const attempts = row.attempts + 1;
-      db.prepare('UPDATE outbox SET attempts=?, last_error=?, status=? WHERE id=?')
-        .run(attempts, String(e.message).slice(0, 200), attempts >= 5 ? 'FAILED' : 'PENDING', row.id);
+      // Backoff 1m,5m,15m,60m — a down provider must not be hammered,
+      // and a failed alert must retry by itself (scheduler below).
+      const backoffMin = [1, 5, 15, 60][Math.min(attempts - 1, 3)];
+      const nextAt = new Date(Date.now() + backoffMin * 60e3).toISOString();
+      db.prepare('UPDATE outbox SET attempts=?, last_error=?, status=?, next_attempt_at=? WHERE id=?')
+        .run(attempts, String(e.message).slice(0, 200), attempts >= 5 ? 'FAILED' : 'PENDING', nextAt, row.id);
     }
   }
   return { sent, failed, skipped_no_keys: 0, skipped_no_recipient: skippedNoRecipient };
 }
-module.exports = { processOutbox, leadAlertText, quoteText, emailConfig, sendEmail };
+/** Alert scheduler: process due outbox rows on an interval.
+ * Honest limit: single-instance timer; hosted multi-instance needs a
+ * real cron/queue + row locking. Returns timer (unref'd). */
+function startOutboxScheduler(db, intervalMs = 60000) {
+  const tick = () => { processOutbox(db).catch(() => {}); };
+  const timer = setInterval(tick, Math.max(5000, intervalMs));
+  if (timer.unref) timer.unref();
+  return timer;
+}
+module.exports = { processOutbox, leadAlertText, quoteText, emailConfig, sendEmail, startOutboxScheduler };

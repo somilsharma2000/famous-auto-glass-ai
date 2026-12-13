@@ -17,7 +17,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const routing = require('./routing');
-const { processOutbox, leadAlertText, quoteText } = require('./outbox-worker');
+const { processOutbox, leadAlertText, quoteText, startOutboxScheduler } = require('./outbox-worker');
 const authLib = require('./auth');
 const { can, permissionsFor, LABELS } = require('./permissions');
 const wa = require('./whatsapp');
@@ -118,6 +118,12 @@ function openDb(path) {
   for (const col of ["delivery_status TEXT NOT NULL DEFAULT 'RECORDED_NOT_SENT'", 'sent_at TEXT']) {
     try { db.exec(`ALTER TABLE quotes ADD COLUMN ${col}`); } catch {}
   }
+  for (const col of ['next_attempt_at TEXT']) {
+    try { db.exec(`ALTER TABLE outbox ADD COLUMN ${col}`); } catch {}
+  }
+  for (const col of ["delivery_status TEXT NOT NULL DEFAULT 'RECORDED_NOT_SENT'", 'sent_at TEXT']) {
+    try { db.exec(`ALTER TABLE quotes ADD COLUMN ${col}`); } catch {}
+  }
   return db;
 }
 
@@ -191,7 +197,42 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     return authLib.verifySession(given, process.env.SESSION_SECRET || '');
   }
   const loginAttempts = new Map(); // ip -> [timestamps], brute-force brake
+  let demoDay = ''; let demoCount = 0; // global demo spend brake
 
+  // Partial lead on drop/failure: direct DB save, idempotent by CallSid.
+  // A dropped caller must never be lost because API_URL loopback is unset.
+  routing.setPartialLeadSaver((body, reason) => {
+    const T = 'famous-auto-glass'; const t = now();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db.prepare('SELECT id FROM calls WHERE tenant_id=? AND provider_call_id=?')
+        .get(T, body.CallSid);
+      if (existing) {
+        const lead = db.prepare('SELECT id FROM leads WHERE tenant_id=? AND call_id=?').get(T, existing.id);
+        db.exec('COMMIT'); return !!lead;
+      }
+      let cust = db.prepare('SELECT id FROM customers WHERE tenant_id=? AND phone=?').get(T, body.From);
+      if (!cust) { cust = { id: id() };
+        db.prepare('INSERT INTO customers (id,tenant_id,phone,created_at) VALUES (?,?,?,?)')
+          .run(cust.id, T, body.From, t); }
+      const callId = id(); const leadId = id();
+      db.prepare(`INSERT INTO calls (id,tenant_id,provider_call_id,caller_phone,source,outcome,created_at)
+        VALUES (?,?,?,?,?,?,?)`).run(callId, T, body.CallSid, body.From,
+        'voice_partial_lead', 'FAILED', t);
+      db.prepare(`INSERT INTO leads (id,tenant_id,call_id,customer_id,status,intent,urgency_class,
+        summary_two_lines,missing_fields,price_promised_by_ai,is_demo,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?)`).run(leadId, T, callId, cust.id, 'NEW', 'callback',
+        'normal', `Partial lead: call dropped/failed (${reason}). Call back.`,
+        JSON.stringify(['name', 'vehicle', 'service']), t, t);
+      const alertMsg = leadAlertText({ customer_phone: body.From,
+        summary_two_lines: 'Missed/dropped call — please call the customer back.' });
+      db.prepare(`INSERT INTO outbox (id,tenant_id,lead_id,kind,channel,payload,status,created_at)
+        VALUES (?,?,?,'lead_alert','email',?,'PENDING',?)`)
+        .run(id(), T, leadId, JSON.stringify({ subject: alertMsg.subject, text: alertMsg.text }), t);
+      audit(db, T, 'telephony', 'partial_lead_saved', 'lead', leadId, { reason });
+      db.exec('COMMIT'); return true;
+    } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+  });
   routing.setOutcomeRecorder((body, outcome, extra) => {
     try { audit(db, 'famous-auto-glass', 'telephony', 'call_outcome', 'call',
       body.CallSid || null, { outcome, ...extra }); } catch {}
@@ -201,7 +242,13 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
       req.on('data', (c) => { d += c; if (d.length > 1e6) req.destroy(); });
       req.on('end', () => resolve(d)); req.on('error', () => resolve('')); });
     const params = Object.fromEntries(new URLSearchParams(raw));
-    // Twilio signature verify when token configured (required in production).
+    // Webhook fail-closed: in production, no token / no public URL =
+    // refuse. An unsigned webhook must never create leads or routing.
+    const isProd = (process.env.APP_MODE || process.env.NODE_ENV) === 'production';
+    if (isProd && (!process.env.TWILIO_AUTH_TOKEN || !process.env.PUBLIC_BASE_URL)) {
+      res.writeHead(503, { 'content-type': 'text/plain' });
+      return res.end('webhook verification not configured');
+    }
     if (process.env.TWILIO_AUTH_TOKEN) {
       const url = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '') + path;
       const data = url + Object.keys(params).sort().map((k) => k + params[k]).join('');
@@ -271,6 +318,11 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         const vKey = process.env.DEMO_VOICE_KEY || '';
         const vSecret = process.env.DEMO_VOICE_SECRET || '';
         if (!vUrl || !vKey || !vSecret) return send(res, 503, { error: 'live voice not switched on yet' });
+        const day = new Date().toISOString().slice(0, 10);
+        if (day !== demoDay) { demoDay = day; demoCount = 0; }
+        const dailyCap = Math.max(1, parseInt(process.env.DEMO_DAILY_CAP || '200', 10) || 200);
+        if (demoCount >= dailyCap) return send(res, 429, { error: 'demo limit reached for today, try tomorrow' });
+        demoCount++;
         recent.push(Date.now()); loginAttempts.set('demo:' + ip, recent);
         const room = 'demo-' + crypto.randomBytes(6).toString('hex');
         const identity = 'visitor-' + crypto.randomBytes(6).toString('hex');
@@ -279,7 +331,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         const payload = { iss: vKey, sub: identity, nbf: nowS, exp: nowS + 900,
           name: 'Demo visitor',
           video: { room, roomJoin: true, canPublish: true, canSubscribe: true,
-            canPublishData: true },
+            canPublishData: false, canPublishSources: ['microphone'] },
           ...(process.env.DEMO_AGENT_NAME ? { roomConfig: { agents: [
             { agentName: process.env.DEMO_AGENT_NAME }] } } : {}) };
         const unsigned = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64(payload);
@@ -582,6 +634,101 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           lead: leadRow(db, lead.id, auth.tenant_id) });
       }
 
+      // PATCH /leads/:id/details — technician fixes wrong details.
+      // AI role has no leads.edit. Every change audit-logged (fields only).
+      const mEdit = path.match(/^\/leads\/([^/]+)\/details$/);
+      if (mEdit && req.method === 'PATCH') {
+        if (!can(auth, 'leads.edit')) return send(res, 403, { error: 'no permission: leads.edit' });
+        const b = await readBody(req);
+        const lead = leadRow(db, mEdit[1], auth.tenant_id);
+        if (!lead) return send(res, 404, { error: 'lead not found' });
+        const bad = (f) => send(res, 400, { error: `invalid ${f}` });
+        if (!optStr(b.customer_name, 120) || !optStr(b.customer_phone, 32) ||
+            !optStr(b.customer_email, 254) || !optStr(b.city, 120) ||
+            !optStr(b.service_needed, 80) || !optStr(b.glass_position, 80) ||
+            !optStr(b.damage_type, 120) || !optStr(b.nearest_intersection, 200) ||
+            !optStr(b.vehicle_make, 60) || !optStr(b.vehicle_model, 60) ||
+            !optStr(b.summary_two_lines, 500)) return bad('text field');
+        if (b.paying !== undefined && b.paying !== null && !PAYING.includes(b.paying)) return bad('paying');
+        if (b.vin && !(typeof b.vin === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/i.test(b.vin))) return bad('vin');
+        if (b.vehicle_year !== undefined && b.vehicle_year !== null &&
+            !(Number.isInteger(b.vehicle_year) && b.vehicle_year >= 1980 && b.vehicle_year <= 2100)) return bad('vehicle_year');
+        if (b.mobile_service !== undefined && b.mobile_service !== null &&
+            typeof b.mobile_service !== 'boolean') return bad('mobile_service');
+        const changed = [];
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          const custUpd = [['customer_name', 'name'], ['customer_phone', 'phone'],
+            ['customer_email', 'email'], ['city', 'city']].filter(([k]) => b[k] !== undefined);
+          if (custUpd.length && lead.customer_id) {
+            // Phone is identity: refuse stealing another customer's phone.
+            if (b.customer_phone) {
+              const other = db.prepare('SELECT id FROM customers WHERE tenant_id=? AND phone=? AND id<>?')
+                .get(auth.tenant_id, b.customer_phone, lead.customer_id);
+              if (other) { db.exec('ROLLBACK'); return send(res, 409, { error: 'phone already belongs to another customer' }); }
+            }
+            db.prepare(`UPDATE customers SET ${custUpd.map(([, c]) => c + '=?').join(',')} WHERE id=? AND tenant_id=?`)
+              .run(...custUpd.map(([k]) => b[k] || null), lead.customer_id, auth.tenant_id);
+            changed.push(...custUpd.map(([k]) => k));
+          }
+          const leadUpd = ['service_needed', 'glass_position', 'damage_type', 'city',
+            'nearest_intersection', 'paying', 'summary_two_lines'].filter((k) => b[k] !== undefined);
+          if (b.mobile_service !== undefined) leadUpd.push('mobile_service');
+          if (leadUpd.length) {
+            db.prepare(`UPDATE leads SET ${leadUpd.map((c) => c + '=?').join(',')}, updated_at=? WHERE id=? AND tenant_id=?`)
+              .run(...leadUpd.map((k) => k === 'mobile_service'
+                ? (b[k] === null ? null : (b[k] ? 1 : 0)) : (b[k] || null)),
+                now(), lead.id, auth.tenant_id);
+            changed.push(...leadUpd);
+          }
+          const vehUpd = [['vehicle_year', 'year'], ['vehicle_make', 'make'],
+            ['vehicle_model', 'model'], ['vin', 'vin']].filter(([k]) => b[k] !== undefined);
+          if (vehUpd.length) {
+            let vid = lead.vehicle_id;
+            if (!vid) { vid = id();
+              db.prepare('INSERT INTO vehicles (id,tenant_id,customer_id,vin_status,created_at) VALUES (?,?,?,?,?)')
+                .run(vid, auth.tenant_id, lead.customer_id, 'not_given', now());
+              db.prepare('UPDATE leads SET vehicle_id=? WHERE id=? AND tenant_id=?')
+                .run(vid, lead.id, auth.tenant_id); }
+            // Edited VIN is unverified until customer confirms — never 'ok'.
+            const extra = b.vin !== undefined ? ", vin_status='unverified'" : '';
+            db.prepare(`UPDATE vehicles SET ${vehUpd.map(([, c]) => c + '=?').join(',')}${extra} WHERE id=? AND tenant_id=?`)
+              .run(...vehUpd.map(([k]) => b[k] || null), vid, auth.tenant_id);
+            changed.push(...vehUpd.map(([k]) => k));
+          }
+          audit(db, auth.tenant_id, auth.user_id, 'lead_details_edited', 'lead', lead.id, { fields: changed });
+          db.exec('COMMIT');
+        } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+        return send(res, 200, { lead: leadRow(db, lead.id, auth.tenant_id), changed });
+      }
+
+      // POST /leads/:id/quote/confirm-sent — technician tapped Send in
+      // WhatsApp and confirms here. Only then QUOTE_SENT (never assumed).
+      const mConfirm = path.match(/^\/leads\/([^/]+)\/quote\/confirm-sent$/);
+      if (mConfirm && req.method === 'POST') {
+        if (!can(auth, 'quotes.send')) return send(res, 403, { error: 'no permission: quotes.send' });
+        const lead = leadRow(db, mConfirm[1], auth.tenant_id);
+        if (!lead) return send(res, 404, { error: 'lead not found' });
+        if (lead.status !== 'QUOTE_PENDING') {
+          return send(res, 409, { error: `cannot confirm sent from status ${lead.status}` });
+        }
+        const quote = db.prepare(`SELECT * FROM quotes WHERE tenant_id=? AND lead_id=?
+          ORDER BY created_at DESC LIMIT 1`).get(auth.tenant_id, lead.id);
+        if (!quote) return send(res, 409, { error: 'no quotation recorded yet' });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          db.prepare("UPDATE quotes SET delivery_status='SENT', sent_at=? WHERE id=? AND tenant_id=?")
+            .run(now(), quote.id, auth.tenant_id);
+          const upd = db.prepare("UPDATE leads SET status='QUOTE_SENT', updated_at=? WHERE id=? AND tenant_id=? AND status='QUOTE_PENDING'")
+            .run(now(), lead.id, auth.tenant_id);
+          if (!upd.changes) { db.exec('ROLLBACK'); return send(res, 409, { error: 'status changed concurrently, reload' }); }
+          audit(db, auth.tenant_id, auth.user_id, 'quote_sent_confirmed', 'quote', quote.id, { lead_id: lead.id });
+          db.exec('COMMIT');
+        } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+        return send(res, 200, { quote_id: quote.id, delivery: 'sent_confirmed_by_technician',
+          lead: leadRow(db, lead.id, auth.tenant_id) });
+      }
+
       if (path === '/outbox/process' && req.method === 'POST') {
         if (!can(auth, 'outbox.process')) return send(res, 403, { error: 'no permission: outbox.process' });
         return send(res, 200, await processOutbox(db));
@@ -603,8 +750,9 @@ if (require.main === module) {
     process.exit(1);
   }
   const port = Number(process.env.PORT || 8787);
-  createServer({ dbPath: process.env.DB_PATH || 'famous-auto-glass.db' })
-    .listen(port, () => console.log(`local api on http://localhost:${port} (local only)`));
+  const srv = createServer({ dbPath: process.env.DB_PATH || 'famous-auto-glass.db' });
+  startOutboxScheduler(srv.db, Number(process.env.OUTBOX_INTERVAL_MS || 60000));
+  srv.listen(port, () => console.log(`local api on http://localhost:${port} (local only)`));
 }
 
 module.exports = { createServer, LEAD_TRANSITIONS };
