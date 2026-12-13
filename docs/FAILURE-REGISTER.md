@@ -69,3 +69,15 @@ local tests only; OPEN = not solved/proven yet.
 360 test calls (120×3) pass · routing/boundary 100% on test number ·
 never-promise 0 · emergency 100% · lead+alert ≤60s · backup restore +
 rollback tested · pilot/shadow first. Until then: demo/prototype only.
+
+## E. Quality batch 2026-12-13 (client + technician + Devil personas)
+| # | Failure | Fix | Status |
+|---|---|---|---|
+| E1 | Dashboard login phishable via ?api=attacker link | Only localhost dev api param allowed; never link-supplied address | FIXED-LOCAL + test |
+| E2 | API failure fell back to sample customers | API mode shows empty + retry, never samples | FIXED-LOCAL + test |
+| E3 | WhatsApp 10-digit number missing country code; full VIN in team forward | Normalize to 1+10 digits; VIN masked …last4 | FIXED-LOCAL + test |
+| E4 | View-only role could mint quote WhatsApp link any price | /whatsapp requires quotes.send | FIXED-LOCAL |
+| E5 | Reports included demo rows; price-promised hard-coded 0 | Demo excluded; real count query | FIXED-LOCAL |
+| E6 | Demo copy over-promised (no call lost, Sunday 10 fact, person always, 2 questions at once) | Honest copy, Sunday 10-or-11 confirm, one question at a time, VIN mentioned | FIXED-LOCAL + test |
+| E7 | Demo token spend abuse (per-IP in-memory only, data publish) | Audio-only, canPublishData false; global budget/CAPTCHA still needed before public push | PARTIAL — OPEN |
+| E8 | Webhooks fail open without token; partial-lead drop loss; alert worker no scheduler/backoff | See QUALITY-FRAMEWORK gates G4/G5 | OPEN — next batch, gates real number |

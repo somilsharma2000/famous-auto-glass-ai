@@ -48,7 +48,7 @@ test('whatsapp texts: team summary has VIN, customer quote has no VIN/price prom
     vehicle_year: 2019, vehicle_make: 'Toyota', vehicle_model: 'Corolla',
     service_needed: 'Windshield replacement', vehicle_vin: '2T1BURHE0JC123456',
     vehicle_vin_status: 'verified', paying: 'insurance', city: 'Toronto' };
-  assert.match(wa.teamSummaryText(lead), /VIN: 2T1BURHE0JC123456 \(customer confirmed\)/);
+  assert.match(wa.teamSummaryText(lead), /VIN: …3456 \(full VIN on technician screen\) \(customer confirmed\)/);
   const q = wa.quoteTemplateText(lead, 300);
   assert.doesNotMatch(q, /2T1BURHE|\$300|\$0/);
   assert.match(wa.waLink('+1 647-555-0123', 'hi there'), /^https:\/\/wa\.me\/16475550123\?text=hi%20there$/);

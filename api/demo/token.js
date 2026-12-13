@@ -60,7 +60,8 @@ module.exports = function handler(req, res) {
       roomJoin: true,
       canPublish: true,
       canSubscribe: true,
-      canPublishData: true,
+      canPublishData: false,
+      canPublishSources: ['microphone'],
     },
     ...(agentName
       ? { roomConfig: { agents: [{ agentName }] } }

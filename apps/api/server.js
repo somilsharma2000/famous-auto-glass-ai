@@ -129,6 +129,7 @@ function audit(db, tenantId, actor, action, entity, entityId, detail) {
     .run(tenantId, actor, action, entity, entityId || null, JSON.stringify(detail || {}), now());
 }
 
+function safeJson(v, fallback) { try { return JSON.parse(v || ''); } catch { return fallback; } }
 function leadRow(db, leadId, tenantId) {
   const r = db.prepare(`SELECT leads.*, customers.name AS customer_name,
       customers.phone AS customer_phone, customers.email AS customer_email,
@@ -142,8 +143,8 @@ function leadRow(db, leadId, tenantId) {
   if (!r) return null;
   return { ...r, mobile_service: r.mobile_service === null ? null : !!r.mobile_service,
     price_promised_by_ai: !!r.price_promised_by_ai, is_demo: !!r.is_demo,
-    missing_fields: JSON.parse(r.missing_fields),
-    vehicle_features: JSON.parse(r.vehicle_features || '{}') };
+    missing_fields: safeJson(r.missing_fields, []),
+    vehicle_features: safeJson(r.vehicle_features, {}) };
 }
 
 function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) {
@@ -162,7 +163,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     res.writeHead(code, { 'content-type': 'application/json',
       'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
       'access-control-allow-headers': 'authorization, content-type',
-      'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' });
+      'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+      'cache-control': 'no-store' });
     res.end(body);
   }
   function readBody(req) {
@@ -228,7 +230,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     if (req.method === 'OPTIONS') { // CORS preflight for local dashboard
       res.writeHead(204, { 'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
         'access-control-allow-headers': 'authorization, content-type',
-        'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' });
+        'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+      'cache-control': 'no-store' });
       return res.end();
     }
     try {
@@ -455,24 +458,24 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
         return send(res, 200, {
           business: wa.BUSINESS.name,
-          calls_total: one('SELECT COUNT(*) n FROM calls WHERE tenant_id=?'),
-          calls_today: one('SELECT COUNT(*) n FROM calls WHERE tenant_id=? AND created_at>=?', today.toISOString()),
-          leads_total: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=?'),
-          leads_last_7_days: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND created_at>=?', weekAgo),
-          leads_by_status: grp('SELECT status k, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY status'),
-          leads_by_urgency: grp('SELECT urgency_class k, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY urgency_class'),
-          leads_by_service: grp('SELECT service_needed k, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY service_needed'),
-          quotes_recorded: one('SELECT COUNT(*) n FROM quotes WHERE tenant_id=?'),
-          quotes_sent_confirmed: one("SELECT COUNT(*) n FROM quotes WHERE tenant_id=? AND delivery_status='SENT'"),
-          jobs_booked: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND status IN ('APPROVED','CLOSED')"),
-          price_promised_by_ai: 0,
+          calls_total: one('SELECT COUNT(*) n FROM calls WHERE tenant_id=? AND id NOT IN (SELECT call_id FROM leads WHERE tenant_id=calls.tenant_id AND is_demo=1)'),
+          calls_today: one('SELECT COUNT(*) n FROM calls WHERE tenant_id=? AND id NOT IN (SELECT call_id FROM leads WHERE tenant_id=calls.tenant_id AND is_demo=1) AND created_at>=?', today.toISOString()),
+          leads_total: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0'),
+          leads_last_7_days: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND created_at>=?', weekAgo),
+          leads_by_status: grp('SELECT status k, COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 GROUP BY status'),
+          leads_by_urgency: grp('SELECT urgency_class k, COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 GROUP BY urgency_class'),
+          leads_by_service: grp('SELECT service_needed k, COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 GROUP BY service_needed'),
+          quotes_recorded: one('SELECT COUNT(*) n FROM quotes WHERE tenant_id=? AND lead_id IN (SELECT id FROM leads WHERE tenant_id=quotes.tenant_id AND is_demo=0)'),
+          quotes_sent_confirmed: one("SELECT COUNT(*) n FROM quotes WHERE tenant_id=? AND lead_id IN (SELECT id FROM leads WHERE tenant_id=quotes.tenant_id AND is_demo=0) AND delivery_status='SENT'"),
+          jobs_booked: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND status IN ('APPROVED','CLOSED')"),
+          price_promised_by_ai: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND price_promised_by_ai=1 AND is_demo=0'),
         });
       }
 
       // GET /leads/:id/whatsapp?price_cad= — one-click forward links (wa.me)
       const mWa = path.match(/^\/leads\/([^/]+)\/whatsapp$/);
       if (mWa && req.method === 'GET') {
-        if (!can(auth, 'leads.view')) return send(res, 403, { error: 'no permission: leads.view' });
+        if (!can(auth, 'quotes.send')) return send(res, 403, { error: 'no permission: quotes.send' });
         const lead = leadRow(db, mWa[1], auth.tenant_id);
         if (!lead) return send(res, 404, { error: 'lead not found' });
         const price = Number(url.searchParams.get('price_cad')) || null;

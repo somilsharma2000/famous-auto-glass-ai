@@ -261,7 +261,7 @@ var requests = [
     id: 4, urgent: "", night: false, today: true, time: "10:30 AM",
     name: "David L.", car: "2022 Ford F-150", glass: "Windshield chip",
     city: "Vaughan", intersection: "", place: "Customer will come to shop",
-    money: "Customer paying himself", status: "Quotation sent",
+    money: "Customer paying", status: "Quotation sent",
     summary: "Small chip on the windshield, smaller than a coin. Wants repair if possible. Will come to the shop on Saturday.",
     damage: "Chip, smaller than a coin, passenger side",
     vin: "1FTFW1E85NFA90231", vinLabel: "ok",
@@ -322,7 +322,9 @@ var requests = [
    No params = sample demo (unchanged). API mode = real local leads;
    if the API is unreachable we fall back to labelled sample demo. */
 var qs = new URLSearchParams(location.search);
-var API_BASE = (qs.get("api") || "").replace(/\/$/, "");
+var _apiParam = (qs.get("api") || "").replace(/\/$/, "");
+/* Security: never send login to an address from the link. Only local dev allowed. */
+var API_BASE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(_apiParam) ? _apiParam : "";
 var API_TOKEN = sessionStorage.getItem("fag_session") || ""; // login session only, never URL token
 var apiMode = false;
 
@@ -365,7 +367,7 @@ function mapLead(l) {
     name: esc(l.customer_name || "Name not told"), car: esc(car), glass: esc(glass),
     city: esc(l.city || "City not told"), intersection: esc(l.nearest_intersection || ""),
     place: l.mobile_service === true ? "Come to customer" : l.mobile_service === false ? "Customer will come to shop" : "Place not told yet",
-    money: l.paying === "insurance" ? "Insurance" : l.paying === "customer_himself" ? "Customer paying himself" : "Paying not asked yet",
+    money: l.paying === "insurance" ? "Insurance" : l.paying === "customer_himself" ? "Customer paying" : "Paying not asked yet",
     status: STATUS_FROM_API[l.status] || "New",
     summary: esc(l.summary_two_lines || (glass + " — " + car + ", " + (l.city || ""))),
     damage: esc(l.damage_type || "Not told"),
@@ -376,7 +378,7 @@ function mapLead(l) {
     when: "Not told", parking: "", insurer: "", claim: "",
     phone: esc(l.customer_phone || ""), email: esc(l.customer_email || "Not given"),
     emailLabel: "check", messageOk: "Not told",
-    callNote: "Real lead from local backend · status " + l.status + " · AI did not quote any price",
+    callNote: "New customer request · AI did not quote any price",
     listen: "recording off", said: []
   };
 }
@@ -396,19 +398,20 @@ function doLogin() {
 }
 function loadFromApi() {
   if (!API_BASE) { renderList(); return; }
-  if (!API_TOKEN) { showLogin(); renderList(); return; }
+  if (!API_TOKEN) { showLogin(); requests = []; renderList(); return; }
   apiFetch("/leads").then(function(json) {
     apiMode = true;
     requests = (json.leads || []).map(mapLead);
     var b = document.getElementById("modeBanner");
-    b.textContent = "Live local data — " + requests.length + " lead(s) from backend";
+    b.textContent = "Live requests — " + requests.length + " customer(s)";
     b.style.background = "#dcf3e2"; b.style.color = "#1c6b34";
     renderList();
   }).catch(function(e) {
     if (/unauthorized/i.test(e.message)) { sessionStorage.removeItem("fag_session"); API_TOKEN = ""; showLogin(); }
-    apiMode = false;
+    apiMode = false; requests = [];
     document.getElementById("modeBanner").textContent =
-      "Backend not reachable (" + e.message + ") — showing sample demo";
+      "Cannot load customers — do not rely on this screen. Tap to retry.";
+    document.getElementById("modeBanner").onclick = loadFromApi;
     renderList();
   });
 }
@@ -589,7 +592,7 @@ function openDetail(id) {
       '<div class="row"><span class="k">Name</span><span class="v">' + r.name + '</span></div>' +
       '<div class="row"><span class="k">Phone</span><span class="v">📞 ' + r.phone + '</span></div>' +
       '<div class="row"><span class="k">Email</span><span class="v">' + emailHtml + '</span></div>' +
-      '<div class="row"><span class="k">OK to message</span><span class="v">' + r.messageOk + ' — customer agreed on the call</span></div>' +
+      '<div class="row"><span class="k">OK to message</span><span class="v">' + r.messageOk + (r.messageOk === "Yes" ? " — customer agreed on the call" : " — ask before messaging") + '</span></div>' +
     '</div>' +
 
     '<div class="block"><h3>HOW IS THIS JOB GOING?</h3>' +
@@ -604,7 +607,7 @@ function openDetail(id) {
       '<button class="listen-btn" onclick="listenDemo()">▶ Listen to the call (' + r.listen + ')</button>' +
       '<button class="said-btn" onclick="toggleSaid()">What the customer said ›</button>' +
       '<div class="said" id="saidBox">' +
-        (r.said.length ? r.said.map(function(line) { return "<p><b>" + line[0] + ":</b> " + line[1] + "</p>"; }).join("") : "<p>Transcript not saved (recording off).</p>") +
+        (r.said.length ? r.said.map(function(line) { return "<p><b>" + line[0] + ":</b> " + line[1] + "</p>"; }).join("") : "<p>Call words are not saved (recording is off).</p>") +
       '</div>' +
       '<div class="call-note">' + r.callNote + '</div>' +
     '</div>';

@@ -100,7 +100,7 @@
     <div class="sub">AI receptionist — demo</div>
     <p class="plain">When nobody can pick up the shop phone, the AI receptionist
       answers, takes the customer's details, and your team calls back with a quotation.
-      No customer call is lost.</p>
+      Designed so missed calls are answered and saved as a request for your team.</p>
   </header>
   <div class="demo-banner">Demo page — sample details below are not real customers</div>
 
@@ -109,12 +109,12 @@
     <section aria-labelledby="how-heading">
       <h2 id="how-heading">How it will work on your number</h2>
       <ul class="plain-list">
-        <li><strong>Your phone rings first.</strong> Monday to Saturday, 8 AM to 10 PM
-          (Toronto time), your team gets the first 10 seconds to answer.</li>
-        <li><strong>If nobody answers, the AI picks up.</strong> Sunday 10 AM to 4 PM works
-          the same way. After hours, the AI answers straight away.</li>
-        <li><strong>She takes the full request</strong> — name, phone, email, city, car,
-          glass needed, home visit or shop visit, insurance or paying themselves.</li>
+        <li><strong>Your phone rings first.</strong> In shop hours your team gets
+          the first seconds to answer (final ring time confirmed on your carrier).</li>
+        <li><strong>If nobody answers, the AI picks up.</strong> Sunday hours work the same way (start time to confirm with you: 10 or 11 AM, until 4 PM). After hours, the AI answers straight away.</li>
+        <li><strong>She takes the essentials</strong> — name, phone, city, car,
+          glass needed, home visit or shop visit, insurance or paying themselves.
+          Email and VIN only if the customer has them handy.</li>
         <li><strong>Your team gets the request in simple words</strong> and calls the
           customer back with the quotation. The price is always yours to give.</li>
       </ul>
@@ -149,12 +149,19 @@
           receptionist. How can I help with your vehicle glass today?”</p>
         <p><b>Customer:</b> “A stone hit my windshield. There's a long crack.”</p>
         <p><b>AI:</b> “Sorry to hear that. I'll take your details so the team can
-          call you back with a quotation. What is your name, and which car is it?”</p>
-        <p><b>Customer:</b> “Maria. 2019 Toyota Corolla. I'm in Toronto.”</p>
-        <p><b>AI:</b> “Thank you, Maria. Would you like the team to come to you,
-          or will you come to the shop? And is this through insurance, or are
-          you paying yourself?”</p>
-        <p><b>Customer:</b> “Come to my home. I'm paying myself. How much will it be?”</p>
+          call you back with a quotation. What is your name?”</p>
+        <p><b>Customer:</b> “Maria.”</p>
+        <p><b>AI:</b> “Thank you, Maria. Which car is it — year, make and model?”</p>
+        <p><b>Customer:</b> “2019 Toyota Corolla. I'm in Toronto.”</p>
+        <p><b>AI:</b> “Would you like the team to come to you, or will you come
+          to the shop?”</p>
+        <p><b>Customer:</b> “Come to my home.”</p>
+        <p><b>AI:</b> “Is this through insurance, or are you paying yourself?”</p>
+        <p><b>Customer:</b> “I'm paying myself. How much will it be?”</p>
+        <p><b>AI:</b> “If you have the VIN handy, it helps the technician quote
+          the right glass — only if it's easy to find.”</p>
+        <p><b>Customer:</b> “I don't have it with me.”</p>
+        <p><b>AI:</b> “No problem, the technician can confirm it later.”</p>
         <p><b>AI:</b> “I can't promise a price on this call — our technician will
           confirm the details and send you a quotation. Let me read your phone
           number back to make sure it's right…”</p>
@@ -174,7 +181,8 @@
         <span class="pill">● New</span>
         <div style="margin-top:12px">
           <div class="row"><span class="k">Phone</span><span class="v">416-555-0184 ✓ read back on the call</span></div>
-          <div class="row"><span class="k">Paying</span><span class="v">Customer herself</span></div>
+          <div class="row"><span class="k">VIN</span><span class="v">Not given — technician to confirm</span></div>
+          <div class="row"><span class="k">Paying</span><span class="v">Customer paying</span></div>
           <div class="row"><span class="k">Price told by AI</span><span class="v">No price promised</span></div>
           <div class="row"><span class="k">Customer wants</span><span class="v">Quotation first, then decide the day</span></div>
         </div>
@@ -188,8 +196,9 @@
         <li>No exact price — the quotation always comes from your technician.</li>
         <li>No promise that insurance will pay, and no “$0” promise.</li>
         <li>No confirmed booking time and no arrival time.</li>
-        <li>She always tells the caller she is an AI, and a person can always
-          take over.</li>
+        <li>She always tells the caller she is an AI. In shop hours she can try
+          to connect the caller to your team; after hours she marks it for
+          priority callback — she never pretends someone is available.</li>
       </ul>
       <p style="margin-top:12px">This demo is in English with a female voice.
         Other languages will be added only after they are properly tested.</p>
