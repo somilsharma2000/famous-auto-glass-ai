@@ -104,3 +104,9 @@ rollback tested · pilot/shadow first. Until then: demo/prototype only.
 | G7 | behaviour.md Rule 2 said switch to Punjabi/Hindi — contradicts English-only ruling inside same prompt; agent summary omitted features/intersection/911/read-backs/message permission | Rule 2 rewritten English-only; agent_instructions full sync | FIXED + test |
 | G8 | "Female voice" claimed on demo, voice gender unverified (Marin) | Claim removed until founder mic test verifies | FIXED + test |
 | G9 | Quote price 0/negative accepted in demo UI | >0 validation both modes | FIXED-LOCAL |
+
+## Master audit 2026-12-13 (Dept 1/2/3, separate)
+Full evidence register: docs/MASTER-PRODUCTION-AUDIT.md — F-01..F-21 backend,
+V1..V21 voice/AI, U1..U21 frontend/ops, FL01..FL40 financial. P0 deduplicated
+fix order in Combined section. Verdict: NOT safe for real calls; local tests
+83/83 + E2E 15/15 + voice 34 green = local logic only.

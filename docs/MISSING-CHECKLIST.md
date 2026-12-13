@@ -46,3 +46,7 @@
 - [ ] LiveKit self-host vs cloud cost/ops re-evaluation at scale; vendor lock-in migration plan
 - [ ] Fine-tuning from call data (only with permission + enough data)
 - [ ] Website upgrades: fix wrong numbers/hours, form friction, reviews, photo upload (separate from voice price)
+
+## Master audit additions 2026-12-13
+- [ ] P0 fix order 1-8 in docs/MASTER-PRODUCTION-AUDIT.md (webhook fail-closed, demo PII/spend caps, clickable cards, hosted API+auth, single agent version, 911/transfer/partial-save, promise gate, voicemail/carrier, Postgres/RLS/restore, reproducible deploy/CI)
+- [ ] Test matrix BLOCKED items: hosted PG, real carrier, live voice latency, technician UAT, 360 gate
