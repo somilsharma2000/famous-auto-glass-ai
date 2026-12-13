@@ -19,6 +19,8 @@ const { DatabaseSync } = require('node:sqlite');
 const routing = require('./routing');
 const { processOutbox, leadAlertText, quoteText } = require('./outbox-worker');
 const authLib = require('./auth');
+const { can, permissionsFor, LABELS } = require('./permissions');
+const wa = require('./whatsapp');
 
 const LEAD_TRANSITIONS = {
   NEW: ['CONTACTED', 'NEEDS_REVIEW', 'UNREACHABLE', 'DUPLICATE_REVIEW', 'CANCELLED'],
@@ -181,7 +183,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     for (const e of tokenList) {
       if (given.length === e.token.length &&
         crypto.timingSafeEqual(Buffer.from(given), Buffer.from(e.token))) {
-        return { tenant_id: e.tenant_id, role: e.role, user_id: e.user_id };
+        return { tenant_id: e.tenant_id, role: e.role, user_id: e.user_id, permissions: e.permissions || null };
       }
     }
     return authLib.verifySession(given, process.env.SESSION_SECRET || '');
@@ -251,8 +253,37 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           return send(res, 401, { error: 'wrong username or password' });
         }
         return send(res, 200, { session: authLib.signSession(user, process.env.SESSION_SECRET),
-          role: user.role, user_id: user.user_id });
+          role: user.role, user_id: user.user_id, permissions: permissionsFor(user) });
       }
+
+      // POST /demo/token — public client demo voice session (NO login).
+      // Provider details stay server-side; response is generic {url, token}.
+      // Env: DEMO_VOICE_URL, DEMO_VOICE_KEY, DEMO_VOICE_SECRET, DEMO_AGENT_NAME.
+      // Not configured = 503 honest, demo page shows sample. Rate-limited.
+      if (path === '/demo/token' && req.method === 'POST') {
+        const ip = req.socket.remoteAddress || 'unknown';
+        const recent = (loginAttempts.get('demo:' + ip) || []).filter((t) => Date.now() - t < 3600e3);
+        if (recent.length >= 20) return send(res, 429, { error: 'demo limit reached, try later' });
+        const vUrl = process.env.DEMO_VOICE_URL || '';
+        const vKey = process.env.DEMO_VOICE_KEY || '';
+        const vSecret = process.env.DEMO_VOICE_SECRET || '';
+        if (!vUrl || !vKey || !vSecret) return send(res, 503, { error: 'live voice not switched on yet' });
+        recent.push(Date.now()); loginAttempts.set('demo:' + ip, recent);
+        const room = 'demo-' + crypto.randomBytes(6).toString('hex');
+        const identity = 'visitor-' + crypto.randomBytes(6).toString('hex');
+        const nowS = Math.floor(Date.now() / 1000);
+        const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+        const payload = { iss: vKey, sub: identity, nbf: nowS, exp: nowS + 900,
+          name: 'Demo visitor',
+          video: { room, roomJoin: true, canPublish: true, canSubscribe: true,
+            canPublishData: true },
+          ...(process.env.DEMO_AGENT_NAME ? { roomConfig: { agents: [
+            { agentName: process.env.DEMO_AGENT_NAME }] } } : {}) };
+        const unsigned = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64(payload);
+        const sig = crypto.createHmac('sha256', vSecret).update(unsigned).digest('base64url');
+        return send(res, 200, { url: vUrl, token: unsigned + '.' + sig });
+      }
+
       if (path.startsWith('/voice/') && req.method === 'POST') {
         return handleVoice(req, res, path);
       }
@@ -262,8 +293,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
       // POST /calls — atomic transaction, idempotent by provider_call_id.
       // Roles: ai/owner may create; technician may not fabricate calls.
       if (path === '/calls' && req.method === 'POST') {
-        if (!['ai', 'owner'].includes(auth.role)) {
-          return send(res, 403, { error: 'role cannot create calls' });
+        if (!can(auth, 'calls.create')) {
+          return send(res, 403, { error: 'no permission: calls.create' });
         }
         const b = await readBody(req);
         if (!b.provider_call_id || !b.caller_phone) {
@@ -393,10 +424,73 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           call_id: result.callId, lead: leadRow(db, result.leadId, T) });
       }
 
+
+      // GET /me — branding (client name) + my role/custom permissions
+      if (path === '/me' && req.method === 'GET') {
+        return send(res, 200, { business: wa.BUSINESS, role: auth.role,
+          user_id: auth.user_id, tenant_id: auth.tenant_id,
+          permissions: permissionsFor(auth).map((k) => ({ key: k, label: LABELS[k] })) });
+      }
+
+      // GET /calls — simple call list (owner/manager/technician with calls.view)
+      if (path === '/calls' && req.method === 'GET') {
+        if (!can(auth, 'calls.view')) return send(res, 403, { error: 'no permission: calls.view' });
+        const rows = db.prepare(`SELECT calls.id, calls.caller_phone, calls.source,
+            calls.outcome, calls.language, calls.created_at, leads.id AS lead_id,
+            leads.status AS lead_status, customers.name AS customer_name
+          FROM calls LEFT JOIN leads ON leads.call_id = calls.id AND leads.tenant_id = calls.tenant_id
+          LEFT JOIN customers ON customers.id = leads.customer_id AND customers.tenant_id = calls.tenant_id
+          WHERE calls.tenant_id=? ORDER BY calls.created_at DESC LIMIT 200`).all(auth.tenant_id);
+        return send(res, 200, { calls: rows });
+      }
+
+      // GET /reports/summary — business-level numbers, plain counts only
+      if (path === '/reports/summary' && req.method === 'GET') {
+        if (!can(auth, 'reports.view')) return send(res, 403, { error: 'no permission: reports.view' });
+        const T = auth.tenant_id;
+        const one = (sql, ...a) => db.prepare(sql).get(T, ...a).n;
+        const grp = (sql) => Object.fromEntries(
+          db.prepare(sql).all(T).map((r) => [r.k || 'not_told', r.n]));
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+        return send(res, 200, {
+          business: wa.BUSINESS.name,
+          calls_total: one('SELECT COUNT(*) n FROM calls WHERE tenant_id=?'),
+          calls_today: one('SELECT COUNT(*) n FROM calls WHERE tenant_id=? AND created_at>=?', today.toISOString()),
+          leads_total: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=?'),
+          leads_last_7_days: one('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND created_at>=?', weekAgo),
+          leads_by_status: grp('SELECT status k, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY status'),
+          leads_by_urgency: grp('SELECT urgency_class k, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY urgency_class'),
+          leads_by_service: grp('SELECT service_needed k, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY service_needed'),
+          quotes_recorded: one('SELECT COUNT(*) n FROM quotes WHERE tenant_id=?'),
+          quotes_sent_confirmed: one("SELECT COUNT(*) n FROM quotes WHERE tenant_id=? AND delivery_status='SENT'"),
+          jobs_booked: one("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND status IN ('APPROVED','CLOSED')"),
+          price_promised_by_ai: 0,
+        });
+      }
+
+      // GET /leads/:id/whatsapp?price_cad= — one-click forward links (wa.me)
+      const mWa = path.match(/^\/leads\/([^/]+)\/whatsapp$/);
+      if (mWa && req.method === 'GET') {
+        if (!can(auth, 'leads.view')) return send(res, 403, { error: 'no permission: leads.view' });
+        const lead = leadRow(db, mWa[1], auth.tenant_id);
+        if (!lead) return send(res, 404, { error: 'lead not found' });
+        const price = Number(url.searchParams.get('price_cad')) || null;
+        const summary = wa.teamSummaryText(lead);
+        const quote = wa.quoteTemplateText(lead, price);
+        return send(res, 200, {
+          team_summary_text: summary,
+          team_forward_url: wa.waLink('', summary),
+          customer_quote_text: quote,
+          customer_whatsapp_url: wa.waLink(lead.customer_phone, quote),
+          note: 'Link opens WhatsApp with message ready. Technician taps Send. Not auto-sent.',
+        });
+      }
+
       // GET /leads?status=NEW
       if (path === '/leads' && req.method === 'GET') {
-        if (!['owner', 'technician'].includes(auth.role)) {
-          return send(res, 403, { error: 'role cannot list leads' });
+        if (!can(auth, 'leads.view')) {
+          return send(res, 403, { error: 'no permission: leads.view' });
         }
         const status = url.searchParams.get('status');
         const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 100));
@@ -408,8 +502,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
 
       const mStatus = path.match(/^\/leads\/([^/]+)\/status$/);
       if (mStatus && req.method === 'PATCH') {
-        if (!['owner', 'technician'].includes(auth.role)) {
-          return send(res, 403, { error: 'role cannot change lead status' });
+        if (!can(auth, 'leads.status')) {
+          return send(res, 403, { error: 'no permission: leads.status' });
         }
         const b = await readBody(req);
         const lead = leadRow(db, mStatus[1], auth.tenant_id);
@@ -430,8 +524,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
       const mQuote = path.match(/^\/leads\/([^/]+)\/quote$/);
       if (mQuote && req.method === 'POST') {
         // Price is technician-only: the AI role can never quote (audit fix).
-        if (!['owner', 'technician'].includes(auth.role)) {
-          return send(res, 403, { error: 'role cannot send quotations' });
+        if (!can(auth, 'quotes.send')) {
+          return send(res, 403, { error: 'no permission: quotes.send' });
         }
         const b = await readBody(req);
         const lead = leadRow(db, mQuote[1], auth.tenant_id);
@@ -460,6 +554,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           // Honest delivery: queue email only if customer email + sent_via=email.
           // Lead stays QUOTE_PENDING until worker confirms provider send.
           let delivery = 'recorded_not_sent';
+          if (b.sent_via === 'whatsapp') delivery = 'whatsapp_link_ready';
           if (b.sent_via === 'email' && lead.customer_email) {
             const qm = quoteText(lead, { price_cents: Math.round(price * 100), tax_note: b.tax_note });
             db.prepare(`INSERT INTO outbox (id,tenant_id,lead_id,kind,channel,payload,status,created_at)
@@ -478,11 +573,14 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           db.exec('COMMIT');
         } catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
         return send(res, 201, { quote_id: quoteId, price_cad: price, approved_by: auth.user_id,
-          delivery: result, lead: leadRow(db, lead.id, auth.tenant_id) });
+          delivery: result,
+          customer_whatsapp_url: b.sent_via === 'whatsapp'
+            ? wa.waLink(lead.customer_phone, wa.quoteTemplateText(lead, price)) : null,
+          lead: leadRow(db, lead.id, auth.tenant_id) });
       }
 
       if (path === '/outbox/process' && req.method === 'POST') {
-        if (auth.role !== 'owner') return send(res, 403, { error: 'owner only' });
+        if (!can(auth, 'outbox.process')) return send(res, 403, { error: 'no permission: outbox.process' });
         return send(res, 200, await processOutbox(db));
       }
       return send(res, 404, { error: 'not found' });

@@ -10,7 +10,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: #eef1f4; color: #1c2733; font-size: 17px; line-height: 1.45;
   }
-  .phone { max-width: 480px; margin: 0 auto; background: #f7f9fb; min-height: 100vh; box-shadow: 0 0 24px rgba(20,40,60,.12); }
+  .phone { max-width: 1100px; margin: 0 auto; background: #f7f9fb; min-height: 100vh; box-shadow: 0 0 24px rgba(20,40,60,.12); }
   header { background: #123a5c; color: #fff; padding: 20px 18px 16px; }
   header h1 { font-size: 24px; font-weight: 700; letter-spacing: .2px; }
   header .sub { font-size: 19px; font-weight: 600; margin-top: 2px; }
@@ -85,7 +85,7 @@
   }
   .step.current { background: #123a5c; border-color: #123a5c; color: #fff; }
   .bottom-bar {
-    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px;
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 1100px;
     background: #fff; border-top: 1px solid #dde6ee; padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
     display: none; gap: 10px;
   }
@@ -115,6 +115,12 @@
     font-weight: 700; z-index: 30; max-width: 92vw; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.25);
   }
   .toast.show { display: block; }
+  .btn-wa { width:100%; background:#128c4a; color:#fff; border:none; border-radius:12px; padding:16px; font-size:18px; font-weight:800; margin-top:12px; }
+  .report-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; padding:14px; }
+  .report-box { background:#fff; border:1px solid #dde6ee; border-radius:16px; padding:18px; text-align:center; }
+  .report-box .num { font-size:34px; font-weight:800; color:#123a5c; }
+  .report-box .lbl { color:#5b6b7a; font-weight:700; }
+  @media (min-width: 800px) { .list { display:grid; grid-template-columns:1fr 1fr; align-items:start; } }
 </style>
 </head>
 <body>
@@ -133,6 +139,8 @@
       <button class="tab active" data-tab="new" onclick="setTab('new')">New</button>
       <button class="tab" data-tab="today" onclick="setTab('today')">Today</button>
       <button class="tab" data-tab="all" onclick="setTab('all')">All</button>
+      <button class="tab" data-tab="reports" onclick="setTab('reports')">Reports</button>
+      <button class="tab" data-tab="team" onclick="setTab('team')">Team</button>
     </div>
     <div class="list" id="cardList"></div>
   </div>
@@ -189,7 +197,7 @@ var requests = [
     callNote: "Call came today 9:42 PM · AI picked up after the shop phone rang 10 seconds",
     listen: "3 min 20 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is busy, so I picked up. This call is recorded. How can I help?"],
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is busy, so I picked up.  How can I help?"],
       ["Customer", "Someone broke into my car last night. The driver side window is fully broken."],
       ["AI", "Sorry to hear that. I will take your details so the team can call you back with a quotation. What is your name and the car model?"],
       ["Customer", "Harpreet. 2021 Honda CR-V. I am in Brampton, near Queen and Dixie. Can you come to my home?"],
@@ -212,7 +220,7 @@ var requests = [
     callNote: "Night call · AI picked up straight away",
     listen: "2 min 45 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant, picking up after hours. This call is recorded. How can I help?"],
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant, picking up after hours.  How can I help?"],
       ["Customer", "My back glass is cracked fully. It is a 2019 Corolla."],
       ["AI", "I will take your details and the team will call in the morning with a quotation. Are you paying yourself or through insurance?"],
       ["Customer", "Myself. Please tell me the price first."]
@@ -233,7 +241,7 @@ var requests = [
     callNote: "Call came today 11:05 AM · AI picked up after the shop phone rang 10 seconds",
     listen: "4 min 05 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is on another call, so I picked up. This call is recorded."],
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant — the team is on another call, so I picked up. "],
       ["Customer", "A stone hit my windshield on the highway. There is a long crack now."],
       ["AI", "Which car is it, and which city are you in?"],
       ["Customer", "2022 Elantra. Mississauga. Can you come to my office tomorrow morning?"],
@@ -256,7 +264,7 @@ var requests = [
     callNote: "Call came today 10:30 AM · AI picked up after the shop phone rang 10 seconds",
     listen: "2 min 10 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. This call is recorded. How can I help?"],
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant.  How can I help?"],
       ["Customer", "Small chip on my F-150 windshield. Can it be repaired?"],
       ["AI", "The team will check and confirm. I will take your details for a quotation."]
     ]
@@ -276,7 +284,7 @@ var requests = [
     callNote: "Call came today 8:50 AM · Shop phone was answered by the team",
     listen: "1 min 55 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. This call is recorded."],
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. "],
       ["Customer", "My Rogue side window is broken. I need it today if possible."]
     ]
   },
@@ -295,7 +303,7 @@ var requests = [
     callNote: "Call came yesterday 6:20 PM · AI picked up after the shop phone rang 10 seconds",
     listen: "3 min 40 sec",
     said: [
-      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. This call is recorded."],
+      ["AI", "Hello, Famous Auto Glass. I am the AI assistant. "],
       ["Customer", "My Civic windshield is cracked. I want it replaced at home."]
     ]
   }
@@ -459,11 +467,58 @@ function renderList() {
   }).join("");
 }
 
+
+function teamSummary(r) {
+  return "*Famous Auto Glass — New customer*\n" + r.summary +
+    "\nName: " + r.name + "\nPhone: " + r.phone + "\nCar: " + r.car +
+    "\nGlass: " + r.glass + "\nDamage: " + r.damage +
+    "\nVIN: " + (r.vin || "Not given") + (r.vin ? (r.vinLabel === "ok" ? " (customer confirmed)" : " (PLEASE CHECK)") : "") +
+    "\nCamera/ADAS: " + r.features.camera + " · Rain sensor: " + r.features.rain +
+    " · Heated: " + r.features.heated + " · HUD: " + r.features.hud +
+    "\nCity: " + r.city + (r.intersection ? ", near " + r.intersection : "") +
+    "\nJob place: " + r.place + "\nPaying: " + r.money +
+    "\nAI did not tell any price. Please make the quotation.";
+}
+function forwardWhatsApp() {
+  var r = byId(currentId);
+  window.open("https://wa.me/?text=" + encodeURIComponent(teamSummary(r)), "_blank");
+}
+function renderReports() {
+  var box = document.getElementById("cardList");
+  var done = function(d) {
+    var b = function(n, l) { return '<div class="report-box"><div class="num">' + n + '</div><div class="lbl">' + l + '</div></div>'; };
+    box.innerHTML = '<div class="report-grid" style="grid-column:1/-1">' +
+      b(d.calls_today, "Calls today") + b(d.leads_total, "Total customers") +
+      b(d.leads_last_7_days, "Customers last 7 days") + b(d.quotes_recorded, "Quotations made") +
+      b(d.jobs_booked, "Jobs booked") + b(0, "Prices promised by AI") + '</div>';
+  };
+  if (apiMode) apiFetch("/reports/summary").then(done)
+    .catch(function(e) { box.innerHTML = '<div class="empty">Reports: ' + esc(e.message) + '</div>'; });
+  else done({ calls_today: requests.filter(function(r){return r.today;}).length,
+    leads_total: requests.length, leads_last_7_days: requests.length,
+    quotes_recorded: requests.filter(function(r){return r.status==="Quotation sent";}).length,
+    jobs_booked: requests.filter(function(r){return r.status==="Job booked"||r.status==="Done";}).length });
+}
+function renderTeam() {
+  var box = document.getElementById("cardList");
+  var show = function(role, perms) {
+    box.innerHTML = '<div class="block" style="margin:0"><h3>YOUR TEAM ACCESS</h3>' +
+      '<div class="row"><span class="k">Your role</span><span class="v">' + esc(role) + '</span></div>' +
+      perms.map(function(p){ return '<div class="row"><span class="k">' + esc(p.label) + '</span><span class="v ok">Yes</span></div>'; }).join("") +
+      '<div class="call-note">Owner controls who can see customers, send quotations and see reports. Each person can have different permission.</div></div>';
+  };
+  if (apiMode) apiFetch("/me").then(function(m){ show(m.role, m.permissions); })
+    .catch(function(e){ box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  else show("owner (demo)", [{label:"See customers"},{label:"Send quotation"},{label:"See reports"},{label:"Change settings & team"}]);
+}
+
 function setTab(tab) {
   currentTab = tab;
   document.querySelectorAll(".tab").forEach(function(t) {
     t.classList.toggle("active", t.getAttribute("data-tab") === tab);
   });
+  if (tab === "reports") { renderCounts(); renderReports(); return; }
+  if (tab === "team") { renderCounts(); renderTeam(); return; }
   renderList();
 }
 
@@ -496,6 +551,8 @@ function openDetail(id) {
     '<div class="block"><div class="summary">' + r.summary + '</div>' +
       '<span class="' + pillClass(r.status) + '">● ' + r.status + '</span></div>' +
 
+    '<div class="block"><button class="btn-wa" onclick="forwardWhatsApp()">Forward on WhatsApp</button>' +
+      '<div class="call-note">Opens WhatsApp with the full request ready in simple words. You tap Send.</div></div>' +
     '<div class="block"><h3>THE CAR</h3>' +
       '<div class="row"><span class="k">Car</span><span class="v">' + r.car + '</span></div>' +
       '<div class="row"><span class="k">Glass needed</span><span class="v">' + r.glass + '</span></div>' +
@@ -643,14 +700,16 @@ function sendQuote() {
     var send = function() {
       return apiFetch("/leads/" + encodeURIComponent(r.id) + "/quote",
         { method: "POST", body: JSON.stringify({ price_cad: Number(price),
-          sent_via: (r.email && r.email !== "Not given") ? "email" : "whatsapp" }) });
+          sent_via: "whatsapp" }) });
     };
     var step = (r.apiStatus === "NEW")
       ? apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
           { method: "PATCH", body: JSON.stringify({ status: "CONTACTED" }) }).then(send)
       : send();
-    step.then(function() {
-        closeQuote(); showToast("Quotation saved for " + r.name + ". It is sent only when delivery confirms — check status.");
+    step.then(function(res) {
+        closeQuote();
+        if (res.customer_whatsapp_url) window.open(res.customer_whatsapp_url, "_blank");
+        showToast("Quotation saved. WhatsApp opened — tap Send there.");
         return refreshCurrent();
       })
       .catch(function(e) { showToast("Quotation not saved: " + e.message); });
@@ -660,10 +719,12 @@ function sendQuote() {
     showToast("Type the price first.");
     return;
   }
+  var msg = document.getElementById("quoteMsg").textContent;
+  window.open("https://wa.me/" + r.phone.replace(/[^0-9]/g, "") + "?text=" + encodeURIComponent(msg), "_blank");
   closeQuote();
   if (r.status === "New" || r.status === "Called back") r.status = "Quotation sent";
   openDetail(currentId);
-  showToast("Demo: quotation sent to " + r.name + " on WhatsApp.");
+  showToast("WhatsApp opened with quotation ready — tap Send there.");
 }
 
 var toastTimer = null;

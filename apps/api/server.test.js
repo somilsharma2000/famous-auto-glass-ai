@@ -95,7 +95,7 @@ test('quote: technician price only, validation + approval required', async () =>
     { price_cad: 450, approved_by: 'technician-demo', sent_via: 'whatsapp' });
   assert.equal(ok.status, 201);
   assert.equal(ok.json.lead.status, 'QUOTE_PENDING'); // recorded, not sent (honest delivery)
-  assert.equal(ok.json.delivery, 'recorded_not_sent');
+  assert.equal(ok.json.delivery, 'whatsapp_link_ready'); // wa.me link ready, NOT auto-sent (honest)
   // re-quote from QUOTE_PENDING allowed (price correction before send)
   assert.equal((await call('POST', `/leads/${leadId}/quote`,
     { price_cad: 400, approved_by: 'technician-demo' })).status, 201);

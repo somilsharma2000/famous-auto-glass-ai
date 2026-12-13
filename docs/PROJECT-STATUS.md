@@ -96,3 +96,19 @@ Stage: **Demo/Prototype only. Not ready for real customer calls.**
 - Tests after QA: node 37/37, E2E 15/15, voice guards 15/15, QA
   regression 14/14. Latency p50 ≤1.5s still NOT met (2.19s base / 1.42s
   tiny, clean synthetic only). No live call proof — demo/prototype only.
+
+## Founder rulings 2026-12-13 (later) — implemented locally
+- Branding in client name (Famous Auto Glass) everywhere client-facing.
+- Business-level control: owner full; manager/technician defaults; per-user
+  custom `permissions` override (permissions.js, enforced API + Team tab).
+- Calls/leads/reports: GET /calls, /leads, /reports/summary + Reports tab.
+- Dashboard super simple, phone + laptop (responsive grid), plain labels.
+- One-click WhatsApp: team forward summary (name/phone/VIN/model/glass,
+  simplest form) + auto quotation template to customer via wa.me link.
+  Honest: link ready, technician taps Send; auto-send = client-paid later.
+- CLIENT DEMO RULE: own branded page, NO login, NO provider/stack reveal,
+  NEVER send client any builder/provider link. Voice via own /demo/token
+  endpoint (generic {url,token}, rate-limited, 503 honest if unconfigured).
+  Limit: a web developer with devtools can still see network endpoints —
+  visible branding/login/stack is hidden, network inspection cannot be
+  fully prevented in a browser demo.

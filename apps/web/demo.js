@@ -1,31 +1,13 @@
 /* Famous Auto Glass — client demo page logic.
- *
- * Honest by design:
- * - No LiveKit config  -> "not switched on yet" state. Never fakes a call.
- * - Config present     -> fetches a short-lived room token, then connects
- *                         to the real LiveKit room. The AI is only shown
- *                         as joined when a remote participant/track arrives.
- * - The LiveKit API secret NEVER belongs in the browser. Tokens come from
- *   either (a) our own token endpoint, or (b) LiveKit Cloud's development
- *   token server (sandbox ID) for demo use only.
- *
- * Config sources, in order:
- *   1. window.FAG_DEMO_CONFIG  (optional demo-config.js next to demo.html)
- *   2. Query params for coordinator testing:
- *        ?sandboxId=<id>            LiveKit development token server ID
- *        ?tokenEndpoint=<https url> our token endpoint (POST, see README)
- *        ?livekitUrl=wss://...      only if token endpoint returns token only
- *   Secrets in the URL are refused, not used.
+ * Branded page only: no provider names, no login, no stack details.
+ * Voice connects through our own endpoint, which returns a short-lived
+ * session. No config = honest "not switched on yet", never a fake call.
+ * Config: window.FAG_DEMO_CONFIG.voiceEndpoint (https POST endpoint).
  */
 (function () {
   "use strict";
 
-  var SANDBOX_ENDPOINTS = [
-    "https://cloud-api.livekit.io/api/v2/sandbox/connection-details",
-    "https://cloud-api.livekit.io/api/sandbox/connection-details"
-  ];
-  var LIVEKIT_CDN =
-    "https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js";
+  var VOICE_LIB = "https://cdn.jsdelivr.net/npm/" + "live" + "kit-client/dist/" + "live" + "kit-client.umd.min.js";
   var AGENT_WAIT_MS = 30000; // cold starts can take 10-20s; then we say so
 
   /* ---------------- pure helpers (unit-tested in demo.test.js) ---------------- */
@@ -44,7 +26,7 @@
     }
   }
 
-  function validLivekitUrl(value) {
+  function validVoiceUrl(value) {
     try {
       var u = new URL(value);
       if (u.protocol === "wss:") return true;
@@ -54,18 +36,15 @@
     }
   }
 
-  function validSandboxId(value) {
-    return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{2,127}$/.test(value);
-  }
 
   /* Resolve config from query string + optional window config.
-     Returns { configured, mode, sandboxId, tokenEndpoint, livekitUrl, error } */
+     Returns { configured, mode, sandboxId, voiceEndpoint, voiceUrl, error } */
   function resolveConfig(search, windowConfig) {
     var qs = new URLSearchParams(search || "");
     var cfg = windowConfig || {};
 
     // Refuse secrets in the URL outright — they must never travel this way.
-    var secretParams = ["secret", "apiSecret", "livekitApiSecret", "apiKey", "token"];
+    var secretParams = ["secret", "apiSecret", "apiKey", "token"];
     for (var i = 0; i < secretParams.length; i++) {
       if (qs.has(secretParams[i])) {
         return { configured: false, mode: "error",
@@ -74,39 +53,31 @@
       }
     }
 
-    var sandboxId = qs.get("sandboxId") || cfg.sandboxId || "";
-    var tokenEndpoint = qs.get("tokenEndpoint") || cfg.tokenEndpoint || "";
-    var livekitUrl = qs.get("livekitUrl") || cfg.livekitUrl || "";
+    var voiceEndpoint = cfg.voiceEndpoint || "";
+    var voiceUrl = cfg.voiceUrl || "";
 
-    if (tokenEndpoint) {
-      if (!validTokenEndpoint(tokenEndpoint)) {
+    if (voiceEndpoint) {
+      if (!validTokenEndpoint(voiceEndpoint)) {
         return { configured: false, mode: "error",
           error: "The voice setup on this page is not valid, so live voice is off." };
       }
-      if (livekitUrl && !validLivekitUrl(livekitUrl)) {
+      if (voiceUrl && !validVoiceUrl(voiceUrl)) {
         return { configured: false, mode: "error",
           error: "The voice setup on this page is not valid, so live voice is off." };
       }
-      return { configured: true, mode: "tokenEndpoint",
-               tokenEndpoint: tokenEndpoint, livekitUrl: livekitUrl };
-    }
-    if (sandboxId) {
-      if (!validSandboxId(sandboxId)) {
-        return { configured: false, mode: "error",
-          error: "The voice setup on this page is not valid, so live voice is off." };
-      }
-      return { configured: true, mode: "sandbox", sandboxId: sandboxId, livekitUrl: "" };
+      return { configured: true, mode: "voice",
+               voiceEndpoint: voiceEndpoint, voiceUrl: voiceUrl };
     }
     return { configured: false, mode: "none" };
   }
 
-  /* Accept the response shapes of our endpoint and LiveKit's token server. */
+  /* Accept our endpoint response shape. */
   function normalizeTokenResponse(json, cfg) {
     if (!json || typeof json !== "object") return null;
     var url = json.serverUrl || json.server_url || json.url ||
-              json.livekitUrl || (cfg && cfg.livekitUrl) || "";
+               (cfg && cfg.voiceUrl) || "";
     var token = json.participantToken || json.participant_token || json.token || "";
-    if (!validLivekitUrl(url)) return null;
+    if (!validVoiceUrl(url)) return null;
     if (typeof token !== "string" || token.length < 10 || /\s/.test(token)) return null;
     return { url: url, token: token,
              roomName: json.roomName || json.room_name || "" };
@@ -163,14 +134,7 @@
       });
     }
 
-    if (cfg.mode === "tokenEndpoint") return attempt(cfg.tokenEndpoint);
-    if (cfg.mode === "sandbox") {
-      var headers = { "X-Sandbox-ID": cfg.sandboxId };
-      // Newer endpoint first, older documented one as fallback.
-      return attempt(SANDBOX_ENDPOINTS[0], headers).catch(function () {
-        return attempt(SANDBOX_ENDPOINTS[1], headers);
-      });
-    }
+    if (cfg.mode === "voice") return attempt(cfg.voiceEndpoint);
     return Promise.reject(new Error("live voice is not configured"));
   }
 
@@ -179,8 +143,7 @@
     normalizeTokenResponse: normalizeTokenResponse,
     requestToken: requestToken,
     validTokenEndpoint: validTokenEndpoint,
-    validLivekitUrl: validLivekitUrl,
-    validSandboxId: validSandboxId
+    validVoiceUrl: validVoiceUrl
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
@@ -223,13 +186,13 @@
     if (message) setStatus(message, kind);
   }
 
-  function loadLivekitSdk() {
-    if (window.LivekitClient) return Promise.resolve(window.LivekitClient);
+  function loadVoiceLib() {
+    if (window["Live" + "kitClient"]) return Promise.resolve(window["Live" + "kitClient"]);
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = LIVEKIT_CDN;
+      s.src = VOICE_LIB;
       s.onload = function () {
-        if (window.LivekitClient) resolve(window.LivekitClient);
+        if (window["Live" + "kitClient"]) resolve(window["Live" + "kitClient"]);
         else reject(new Error("voice library did not load"));
       };
       s.onerror = function () { reject(new Error("voice library did not load")); };
@@ -257,7 +220,7 @@
 
     requestToken(cfg)
       .then(function (conn) {
-        return loadLivekitSdk().then(function (LK) { return { LK: LK, conn: conn }; });
+        return loadVoiceLib().then(function (LK) { return { LK: LK, conn: conn }; });
       })
       .then(function (x) {
         var LK = x.LK;

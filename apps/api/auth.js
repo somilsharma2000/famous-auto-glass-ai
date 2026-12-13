@@ -21,7 +21,7 @@ function verifyPassword(pw, stored) {
 }
 function signSession(user, secret, ttlSec = 12 * 3600) {
   const payload = Buffer.from(JSON.stringify({ tenant_id: user.tenant_id, role: user.role,
-    user_id: user.user_id, exp: Math.floor(Date.now() / 1000) + ttlSec })).toString('base64url');
+    user_id: user.user_id, permissions: user.permissions || null, exp: Math.floor(Date.now() / 1000) + ttlSec })).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
@@ -35,8 +35,8 @@ function verifySession(token, secret) {
   try {
     const u = JSON.parse(Buffer.from(payload, 'base64url').toString());
     if (!u.exp || u.exp < Math.floor(Date.now() / 1000)) return null;
-    if (!['owner', 'technician'].includes(u.role)) return null; // AI never logs in
-    return { tenant_id: u.tenant_id, role: u.role, user_id: u.user_id };
+    if (!['owner', 'manager', 'technician'].includes(u.role)) return null; // AI never logs in
+    return { tenant_id: u.tenant_id, role: u.role, user_id: u.user_id, permissions: u.permissions || null };
   } catch { return null; }
 }
 function loadUsers(env = process.env) {
