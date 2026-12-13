@@ -22,3 +22,14 @@ Phase 3 backend hardening: body timeout, security headers, F-08 AI permission ca
 Guardian/Devil gate: regression green (102 node + E2E 15 + voice 15 +
 QA 21 on 2026-12-13). Devil notes: /ready is public (booleans only, no
 values); access log records pathname only, never query/body/PII.
+
+Phase 5 dashboard/admin hardening (2026-12-13, Phase 4 voice gate
+founder-blocked, skipped): U7 30s polling (hidden-paused) + stale
+banner + new-lead toast; U11 call tap no longer marks CONTACTED
+(attempted≠contacted), WhatsApp popup-blocked + consent-No gates;
+U13 Toronto TZ/night, preferred_timing/message_consent mapped,
+limit=200 + total shown (no silent truncation); U19 keyboard
+Enter/Space card + Escape. Admin device-local honesty verified.
+Proof: tests/phase5-dashboard.test.js + full npm test green.
+Devil: server auth/hosted API/admin server settings still BLOCKED
+external; polling is not realtime push; sample mode still public.

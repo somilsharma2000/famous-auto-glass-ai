@@ -535,16 +535,19 @@ function mapLead(l) {
   var f = l.vehicle_features || {};
   var feat = function(v) { return v === true ? "Yes" : v === false ? "No" : "Not told"; };
   var created = new Date(l.created_at);
-  var today = created.toDateString() === new Date().toDateString();
+  var tor = function(d, o) { return d.toLocaleString("en-CA", Object.assign({ timeZone: "America/Toronto" }, o)); };
+  var today = tor(created, {dateStyle:"short"}) === tor(new Date(), {dateStyle:"short"});
+  var torHour = Number(tor(created, {hour:"numeric", hourCycle:"h23"}));
+  var night = torHour >= 22 || torHour < 8;
   var car = [l.vehicle_year, l.vehicle_make, l.vehicle_model].filter(Boolean).join(" ") || "Car not told";
   var glass = [l.service_needed, l.glass_position].filter(Boolean).join(" — ") || "Glass service";
   var urgent = l.urgency_class === "accident_related" ? "accident related"
     : l.urgency_class === "critical_safety" ? "safety — call now"
     : l.urgency_class === "high_priority" ? "needed today" : "";
   return {
-    id: l.id, apiStatus: l.status, urgent: urgent, night: false, today: today,
-    time: today ? created.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
-                : created.toLocaleDateString(),
+    id: l.id, apiStatus: l.status, urgent: urgent, night: night, today: today, sortKey: Date.parse(l.created_at) || 0,
+    time: today ? tor(created, {hour: "numeric", minute: "2-digit"})
+                : tor(created, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}),
     name: esc(l.customer_name || "Name not told"), assignedTo: esc(l.assigned_to || l.assigned_name || ""), car: esc(car), glass: esc(glass),
     city: esc(l.city || "City not told"), intersection: esc(l.nearest_intersection || ""),
     place: l.mobile_service === true ? "Come to customer" : l.mobile_service === false ? "Customer will come to shop" : "Place not told yet",
@@ -556,9 +559,9 @@ function mapLead(l) {
     vinLabel: !l.vehicle_vin ? "none" : (l.vehicle_vin_status === "verified" ? "ok" : "check"),
     features: { camera: feat(f.camera_adas), rain: feat(f.rain_sensor),
                 heated: feat(f.heated_glass), hud: feat(f.hud) },
-    when: "Not told", parking: "", insurer: "", claim: "",
+    when: esc(l.preferred_timing || "Not told"), parking: "", insurer: esc(l.insurer || l.insurance_company || ""), claim: "",
     phone: esc(l.customer_phone || ""), email: esc(l.customer_email || "Not given"),
-    emailLabel: "check", messageOk: "Not told",
+    emailLabel: "check", messageOk: l.message_consent === true ? "Yes" : l.message_consent === false ? "No" : "Not told",
     callNote: "New customer request · AI did not quote any price",
     listen: "recording off", said: [],
     raw: { name: l.customer_name || "", phone: l.customer_phone || "", city: l.city || "",
@@ -618,16 +621,42 @@ function loadDemoLeads() {
   fetch("/api/demo/leads").then(function(r) { return r.json(); })
     .then(function(j) { add(j.leads); apply(); }).catch(apply);
 }
+var lastOkAt = 0, pollTimer = null, knownIds = {};
+function markStale(msg) {
+  var b = document.getElementById("modeBanner");
+  b.textContent = msg; b.style.background = "#fde8e8"; b.style.color = "#8a1020";
+  b.onclick = loadFromApi;
+}
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(function() {
+    if (!apiMode || document.hidden) return;
+    apiFetch("/leads?limit=200").then(function(json) {
+      lastOkAt = Date.now();
+      var fresh = (json.leads || []).filter(function(l){ return !knownIds[l.id]; });
+      (json.leads || []).forEach(function(l){ knownIds[l.id] = 1; });
+      requests = (json.leads || []).map(mapLead);
+      var b = document.getElementById("modeBanner");
+      b.textContent = "Live requests — " + requests.length + " of " + (json.total != null ? json.total : requests.length) + " customer(s) · updated just now";
+      b.style.background = "#dcf3e2"; b.style.color = "#1c6b34"; b.onclick = null;
+      if (fresh.length && !currentId) showToast(fresh.length + " new customer request(s) just came in.");
+      if (!currentId) renderList();
+    }).catch(function() {
+      if (Date.now() - lastOkAt > 90000) markStale("Connection lost — this screen may be old. Tap to retry.");
+    });
+  }, 30000);
+}
 function loadFromApi() {
   if (!API_BASE) { loadDemoLeads(); return; }
   if (!API_TOKEN) { showLogin(); requests = []; renderList(); return; }
-  apiFetch("/leads").then(function(json) {
-    apiMode = true;
+  apiFetch("/leads?limit=200").then(function(json) {
+    apiMode = true; lastOkAt = Date.now();
     requests = (json.leads || []).map(mapLead);
+    requests.forEach(function(r){ knownIds[r.id] = 1; });
     var b = document.getElementById("modeBanner");
-    b.textContent = "Live requests — " + requests.length + " customer(s)";
+    b.textContent = "Live requests — " + requests.length + " of " + (json.total != null ? json.total : requests.length) + " customer(s)";
     b.style.background = "#dcf3e2"; b.style.color = "#1c6b34";
-    renderList();
+    renderList(); startPolling();
   }).catch(function(e) {
     if (/unauthorized/i.test(e.message)) { sessionStorage.removeItem("fag_session"); API_TOKEN = ""; showLogin(); }
     apiMode = false; requests = [];
@@ -652,6 +681,12 @@ var searchQuery = "";
 var currentId = null;
 
 function byId(id) { return requests.find(function(r) { return r.id === id; }); }
+document.addEventListener("keydown", function(e) {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-card-id]")) {
+    e.preventDefault(); openDetail(e.target.getAttribute("data-card-id"));
+  }
+  if (e.key === "Escape" && currentId) closeDetail();
+});
 document.addEventListener("click", function(e) {
   var c = e.target.closest("[data-call-id]");
   if (c) { e.stopPropagation(); callCustomer(c.getAttribute("data-call-id")); return; }
@@ -774,9 +809,15 @@ function teamSummary(r) {
     "\nJob place: " + r.place + "\nPaying: " + r.money +
     "\nAI did not tell any price. Please make the quotation.");
 }
+function openWa(url) {
+  var w = window.open(url, "_blank");
+  if (!w) { showToast("WhatsApp did not open — allow pop-ups, then try again."); return false; }
+  return true;
+}
 function forwardWhatsApp() {
   var r = byId(currentId);
-  window.open("https://wa.me/?text=" + encodeURIComponent(teamSummary(r)), "_blank");
+  if (openWa("https://wa.me/?text=" + encodeURIComponent(teamSummary(r))))
+    showToast("WhatsApp opened — choose the team chat and tap Send.");
 }
 function renderReports() {
   var box = document.getElementById("cardList");
@@ -938,17 +979,14 @@ function setStatus(s) {
 
 function callCustomer(id) {
   var r = byId(id);
+  if (!r.phone) { showToast("No phone number for this customer."); return; }
   if (apiMode) {
-    if (r.apiStatus === "NEW") {
-      apiFetch("/leads/" + encodeURIComponent(r.id) + "/status",
-        { method: "PATCH", body: JSON.stringify({ status: "CONTACTED" }) })
-        .then(function() { return refreshCurrent(); })
-        .catch(function(e) { showToast("Could not update: " + e.message); });
-    }
-    if (r.phone) window.location.href = "tel:" + r.phone.replace(/[^+0-9]/g, "");
+    /* Attempted is not contacted: status changes only when technician
+       confirms they spoke (status step below), never on tel: tap. */
+    window.location.href = "tel:" + r.phone.replace(/[^+0-9]/g, "");
+    showToast("Calling… after you speak, tap Called back below.");
     return;
   }
-  if (r.status === "New") r.status = "Called back";
   showToast("Calling " + r.name + " on " + r.phone + " …");
   if (currentId === id) openDetail(id); else renderList();
 }
@@ -1012,8 +1050,11 @@ function sendQuote() {
       : send();
     step.then(function(res) {
         closeQuote();
-        if (res.customer_whatsapp_url) window.open(res.customer_whatsapp_url, "_blank");
-        showToast("Quotation saved. WhatsApp opened — tap Send there.");
+        if (res.customer_whatsapp_url && !openWa(res.customer_whatsapp_url)) {
+          showToast("Quotation saved, but WhatsApp did not open — allow pop-ups."); return refreshCurrent();
+        }
+        showToast(res.customer_whatsapp_url ? "Quotation saved. WhatsApp opened — tap Send there."
+          : "Quotation saved. Customer said no to messages — please call.");
         return refreshCurrent();
       })
       .catch(function(e) { showToast("Could not send: " + e.message); });
@@ -1023,12 +1064,11 @@ function sendQuote() {
     showToast("Type a correct price first.");
     return;
   }
+  if (r.messageOk === "No") { showToast("Customer said no to messages — please call instead."); return; }
   var msg = document.getElementById("quoteMsg").textContent;
-  window.open("https://wa.me/" + waPhone(r.phone) + "?text=" + encodeURIComponent(msg), "_blank");
+  if (!openWa("https://wa.me/" + waPhone(r.phone) + "?text=" + encodeURIComponent(msg))) return;
   closeQuote();
-  if (r.status === "New" || r.status === "Called back") r.status = "Quotation sent";
-  openDetail(currentId);
-  showToast("WhatsApp opened with quotation ready — tap Send there.");
+  showToast("WhatsApp opened — tap Send there, then mark Quotation sent.");
 }
 
 function openEdit() {
