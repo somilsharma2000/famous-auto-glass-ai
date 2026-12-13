@@ -33,3 +33,9 @@ Enter/Space card + Escape. Admin device-local honesty verified.
 Proof: tests/phase5-dashboard.test.js + full npm test green.
 Devil: server auth/hosted API/admin server settings still BLOCKED
 external; polling is not realtime push; sample mode still public.
+
+Phase 6 hardening local batch (2026-12-13): production/hosted CORS
+fail-closed (never wildcard), CSP default-src none, 50-parallel
+health load proof. Proof: node 110 pass, E2E 15/15, voice 15, QA 21.
+Devil: hosted load/restore/360-call/carrier still BLOCKED external;
+local load is not production load proof.

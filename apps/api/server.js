@@ -194,10 +194,16 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     ['owner', 'manager', 'technician', 'ai'].includes(e.role) &&
     typeof e.user_id === 'string' && e.user_id);
 
+  function corsOrigin() {
+    if (process.env.ALLOWED_ORIGIN) return process.env.ALLOWED_ORIGIN;
+    // Phase 6: never wildcard CORS in production/hosted modes.
+    return ['production','hosted','hosted-demo'].includes(process.env.APP_MODE||'') ? 'null' : '*';
+  }
   function send(res, code, obj) {
     const body = JSON.stringify(obj);
     res.writeHead(code, { 'content-type': 'application/json',
-      'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
+      'access-control-allow-origin': corsOrigin(),
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
       'access-control-allow-headers': 'authorization, content-type',
       'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
@@ -318,7 +324,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
     if (req.method === 'OPTIONS') { // CORS preflight for local dashboard
-      res.writeHead(204, { 'access-control-allow-origin': process.env.ALLOWED_ORIGIN || '*',
+      res.writeHead(204, { 'access-control-allow-origin': corsOrigin(),
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
         'access-control-allow-headers': 'authorization, content-type',
         'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
       'cache-control': 'no-store' });
