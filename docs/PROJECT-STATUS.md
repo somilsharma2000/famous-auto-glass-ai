@@ -1,0 +1,55 @@
+# PROJECT STATUS — Famous Auto Glass AI Voice Agent
+
+Updated: 2026-12-13. Verified against repo files + tests run this day, not summaries.
+Founder constraint: **no card, no KYC, no money from founder. Demo free. Client pays on his own ID/card after demo.**
+Stage: **Demo/Prototype only. Not ready for real customer calls.**
+
+## Honest overall
+
+- Production-ready: **~30%**
+- English demo assets: **~45%**
+- Live phone demo today: **0%** (no number, no LiveKit session, no STT/LLM/TTS wired into a call)
+
+## Component-wise: needed / done / remaining
+
+| Component | Needed | Done (verified) | Remaining | % |
+|---|---|---|---|---:|
+| Human-first routing | Shop phone rings ~10s (Mon–Sat 8–22, Sun 10–16 Toronto), AI on no-answer/busy/voicemail, after-hours AI direct | `apps/api/routing.js` hours/DST, TwiML dial, AMD→AI, press-1 screening, callback promise only if lead saved; routing tests 7/7 incl. boundaries | Not mounted in running server; Twilio-shaped vs Telnyx/LiveKit SIP decision; no signature verify; outcome not persisted; no carrier/voicemail-race test; 11–15s timing unproven | 35 |
+| AI voice agent | LiveKit agent, streaming STT, LLM+brain, female TTS, barge-in, field capture + read-back, p50 ≤1.5s | `agent.py` greeting/AI disclosure, brain loader, never-promise guard, urgency/911, lead POST; guards 11/11; offline loop faster-whisper+Piper exact on clean synthetic, first-audio 2.19s base / 1.42s tiny | No live session: STT/LLM/TTS not plugged, no dialogue state/tools/VAD test; latency target not met on base; voice robotic; no requirements/models in repo | 20 |
+| Lead capture / backend / Postgres | Atomic lead save, idempotent, partial lead, tenant isolation, hosted Postgres+RLS | Local Node/SQLite `POST /calls` atomic txn, dedupe, crash recovery, price-promise 422; server 10/10, P0 6/6, E2E 15/15 (re-verified 2026-12-13 after enum fix); Postgres schema 13 tables + RLS written | Postgres never applied/tested; no hosting/migrations/worker/backup/monitoring; partial lead not incremental mid-call; schema subset stored | 40 |
+| Technician dashboard | Simple phone-first cards, call/quote/job actions, real login | `apps/web/index.html` plain labels, demo labelled, API mode renders local leads, quote/status actions | Static file, token-in-URL, no login/roles/admin screens, no rendered mobile proof in repo, DECLINED/CANCELLED shown as Done | 40 |
+| Alerts / WhatsApp | Urgent immediate, night morning-list, ≤60s, no VIN in WhatsApp | Notification+outbox rows atomic with lead, dedupe, rules documented | **No sender code** — no WhatsApp/email/SMS worker, retry, scheduler, delivery proof. WhatsApp needs client Meta payment method (utility $0.0034/msg Canada) | 10 |
+| Quote / job booking | Technician price only, send quote, customer approval, job schedule | Quote endpoint role-gated, approved_by from auth, insurance no-price-promise; jobs table/schema | Quote recorded not sent (false-sent risk), no approval link/calendar/job endpoints/workflow | 25 |
+| Multilingual | English first, then Punjabi/Hindi/French/Spanish auto-detect, native-tested | Order + draft scripts + never-fake-fluency rule; research: Punjabi OSS TTS unsolved | Zero multilingual code/voice/native test | 10 |
+| Auth / security | Real login, roles, tenant isolation, webhook verify, rate limit | Bearer token→tenant/role, timing-safe, cross-tenant 404, role 403, RLS design; P0 pass | No login/session/2FA, CORS *, no rate-limit/signature/retention/export; hosted RLS untested | 35 |
+| Docs / rules / failures | Dialogue scripts, regulations, failure register, backend doc, benchmarks | Strongest part: research 01–08, dialogue-scripts, FAILURE-REGISTER (30), BACKEND, REGULATIONS, brain rules; 30/120 scenarios | Stale copies outside repo (old MASTER-SPEC/RULES/WORKFLOW: Twilio/ElevenLabs/recording); client confirmations open | 75 |
+| Hosting / deployment | Hosted API+DB+dashboard+agent, staging, CI tests, backup/rollback | Demo dashboard on Vercel (sample data); CI file exists | No package/Docker/env/migrations/staging/monitoring; CI runs syntax only, not tests | 15 |
+| Telephony | Canada test number, SIP→LiveKit, carrier forwarding, voicemail off | Research + routing design; Telnyx Trial checked live: Canada $1+$1/mo shown but blocked, India $8.50 > $5 balance | No number/trunk/carrier proof. Canada needs client-paid Verified/KYC path | 5 |
+
+## Free demo path (research 2026-12-13, sources in chat report)
+
+- **LiveKit Cloud Build free**: $0, no card, 1 free US inbound number, 50 inbound min/mo, 1,000 agent min, $2.50 inference credit (~50 min real cap), browser Playground demo no phone needed. Unverified: free number claim from India account; idle cold-start 10–20s risk — test before client demo.
+- **Hosting free**: Vercel dashboard/API + Neon Postgres (no card, no expiry; no Canada region). Supabase ca-central-1 if Canada residency, but pauses after 1 week idle. Vercel Hobby non-commercial — production needs paid/move. Render free sleep unsafe for call webhooks.
+- **Alerts free**: email (Resend/Brevo free) + dashboard. WhatsApp blocked until client Meta payment method.
+- **Canada production (client-paid)**: Telnyx Verified / Twilio $1.15/mo / VoIP.ms $1.10/mo + $15 deposit; inbound <1¢/min. Exact 10s human-first only guaranteed if AI number is front door (port/forward to programmable number, dial human 10s → LiveKit SIP). Conditional carrier forwarding ring time often ~20s, voicemail must be off.
+
+## Critical path to client demo
+
+1. LiveKit free account + project + free US number / Playground (founder OTP only, no card).
+2. Wire agent: streaming STT → LLM+brain+guards → female TTS, short-ack-first, barge-in; measure latency on real speech.
+3. Conversation → POST /calls → dashboard card live; email/dashboard alert labelled honestly.
+4. Host API+Postgres free (Neon), apply schema, RLS/tenant tests, dashboard login.
+5. Pressure tests: price/insurance, VIN/phone read-back, urgency/911, hang-up partial lead, never-promise = 0 violations.
+6. Client demo (browser link + US number) → client pays on his ID → Canada number, WhatsApp, carrier routing, 360-call gate → real number live.
+
+## Blockers
+
+- Founder: no card/KYC/money (by design — free demo only).
+- Client inputs: carrier, shop first-ring phone, voicemail off, Sunday 10 vs 11, alert WhatsApp/email, warranty/service-area/ADAS rules, recording/privacy approval.
+- Technical: live voice latency/quality, Punjabi voice, voicemail race, hosted Postgres/RLS proof.
+
+## Risks
+
+- Quoting fixed price/date now would be false. Quote recorded≠sent, alert row≠delivered — never claim otherwise.
+- Free tiers hard-cap/pause; demo must be rehearsed same day.
+- Simultaneous ring human+AI loses race; do not use.
