@@ -21,6 +21,7 @@ const { processOutbox, leadAlertText, quoteText, startOutboxScheduler } = requir
 const authLib = require('./auth');
 const { can, permissionsFor, LABELS } = require('./permissions');
 const wa = require('./whatsapp');
+const feat = require('./features');
 
 const LEAD_TRANSITIONS = {
   NEW: ['CONTACTED', 'QUOTE_PENDING', 'NEEDS_REVIEW', 'UNREACHABLE', 'DUPLICATE_REVIEW', 'CANCELLED'],
@@ -120,6 +121,12 @@ function openDb(path) {
     try { db.exec(`ALTER TABLE quotes ADD COLUMN ${col}`); } catch {}
   }
   for (const col of ['preferred_timing TEXT','message_consent INTEGER','assigned_to TEXT','follow_up_at TEXT']) {
+    try { db.exec(`ALTER TABLE leads ADD COLUMN ${col}`); } catch {}
+  }
+  for (const col of ['duration_sec INTEGER','est_cost_cents INTEGER','cost_flags TEXT']) {
+    try { db.exec(`ALTER TABLE calls ADD COLUMN ${col}`); } catch {}
+  }
+  for (const col of ['knowledge_gap INTEGER','callback_at TEXT']) {
     try { db.exec(`ALTER TABLE leads ADD COLUMN ${col}`); } catch {}
   }
   for (const col of ['next_attempt_at TEXT']) {
@@ -393,6 +400,9 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             typeof b.mobile_service !== 'boolean') return bad('mobile_service');
         if (b.message_consent !== undefined && b.message_consent !== null &&
             typeof b.message_consent !== 'boolean') return bad('message_consent');
+        if (b.callback_at && Number.isNaN(Date.parse(b.callback_at))) return bad('callback_at');
+        const fin = feat.assessCall(b);
+        const intel = feat.classifyIntelligence(b);
         const T = auth.tenant_id;
         const t = now();
         let result;
@@ -456,24 +466,25 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           }
           const callId = existing ? existing.id : id();
           if (!existing) {
-            db.prepare(`INSERT INTO calls (id,tenant_id,provider_call_id,caller_phone,source,outcome,language,started_at,ended_at,created_at)
-              VALUES (?,?,?,?,?,?,?,?,?,?)`).run(callId, T, b.provider_call_id, b.caller_phone,
+            db.prepare(`INSERT INTO calls (id,tenant_id,provider_call_id,caller_phone,source,outcome,language,started_at,ended_at,created_at,duration_sec,est_cost_cents,cost_flags)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(callId, T, b.provider_call_id, b.caller_phone,
               b.source || 'voice_ai_after_hours', b.call_outcome || null,
-              b.language || 'en-CA', b.call_started_at_utc || null, b.call_ended_at_utc || null, t);
+              b.language || 'en-CA', b.call_started_at_utc || null, b.call_ended_at_utc || null, t,
+              fin.duration_sec || null, fin.est_cost_cents, JSON.stringify(fin.flags));
             if (_testFailAfterCallInsert) throw new Error('simulated_crash_after_call_insert');
           }
           const leadId = id();
           db.prepare(`INSERT INTO leads (id,tenant_id,call_id,customer_id,vehicle_id,status,intent,service_needed,
             glass_position,damage_type,city,nearest_intersection,mobile_service,paying,urgency_class,
-            summary_two_lines,missing_fields,preferred_timing,message_consent,price_promised_by_ai,is_demo,created_at,updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(leadId, T, callId, cust.id, vehicleId,
-            'NEW', b.intent || 'quotation', b.service_needed || null, b.glass_position || null,
+            summary_two_lines,missing_fields,preferred_timing,message_consent,price_promised_by_ai,is_demo,created_at,updated_at,knowledge_gap,callback_at,follow_up_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(leadId, T, callId, cust.id, vehicleId,
+            'NEW', intel.intent, b.service_needed || null, b.glass_position || null,
             b.damage_type || null, b.city || null, b.nearest_intersection || null,
             b.mobile_service === undefined || b.mobile_service === null ? null : (b.mobile_service ? 1 : 0),
             b.paying || null, b.urgency_class || 'normal', b.summary_two_lines_plain || null,
             JSON.stringify(b.missing_fields || []), b.preferred_timing || null,
             b.message_consent === undefined || b.message_consent === null ? null : (b.message_consent ? 1 : 0),
-            0, b.is_demo ? 1 : 0, t, t);
+            0, b.is_demo ? 1 : 0, t, t, intel.knowledge_gap ? 1 : 0, b.callback_at || null, b.callback_at || null);
           db.prepare(`INSERT INTO notifications (id,tenant_id,lead_id,channel,status,created_at)
             VALUES (?,?,?,?,'PENDING',?)`).run(id(), T, leadId, 'dashboard', t);
           const alertMsg = leadAlertText({ summary_two_lines: b.summary_two_lines_plain,
@@ -501,7 +512,8 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
           throw e; // nothing partial survives; provider retry is safe
         }
         return send(res, 201, { duplicate: false, recovered: result.recovered,
-          call_id: result.callId, lead: leadRow(db, result.leadId, T) });
+          call_id: result.callId, lead: leadRow(db, result.leadId, T),
+          financial: fin, intelligence: intel });
       }
 
 
@@ -820,6 +832,54 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         return send(res, 200, { erased: true });
       }
 
+      // Dept A: cost tracking (estimates until invoice reconciliation)
+      if (path === '/reports/costs' && req.method === 'GET') {
+        if (!can(auth, 'reports.view')) return send(res, 403, { error: 'no permission: reports.view' });
+        const T = auth.tenant_id; const cfg = feat.financialConfig();
+        const agg = db.prepare(`SELECT COUNT(*) calls, COALESCE(SUM(duration_sec),0) duration_sec,
+          COALESCE(SUM(est_cost_cents),0) est_cost_cents FROM calls WHERE tenant_id=?`).get(T);
+        const leads = db.prepare('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0').get(T).n;
+        const jobs = db.prepare("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND status<>'CANCELLED'").get(T).n;
+        const today = new Date(); today.setHours(0,0,0,0);
+        const todayCost = db.prepare('SELECT COALESCE(SUM(est_cost_cents),0) n FROM calls WHERE tenant_id=? AND created_at>=?').get(T, today.toISOString()).n;
+        return send(res, 200, { ...agg, cost_is_estimate: true, currency: 'CAD',
+          cost_per_lead_cents: leads ? Math.round(agg.est_cost_cents / leads) : null,
+          cost_per_job_cents: jobs ? Math.round(agg.est_cost_cents / jobs) : null,
+          today_est_cost_cents: todayCost, daily_budget_cents: cfg.dailyBudgetCents,
+          budget_alert: todayCost >= cfg.dailyBudgetCents,
+          note: 'Estimate only. Reconcile with provider invoices. Budget hit = alert + human fallback, never silent AI off.' });
+      }
+      // Dept B: recovery queue + conversion
+      if (path === '/recovery/queue' && req.method === 'GET') {
+        if (!can(auth, 'leads.view')) return send(res, 403, { error: 'no permission: leads.view' });
+        const rows = db.prepare('SELECT id FROM leads WHERE tenant_id=? AND is_demo=0 ORDER BY created_at ASC LIMIT 200').all(auth.tenant_id);
+        const queue = rows.map((r) => leadRow(db, r.id, auth.tenant_id))
+          .map((lead) => ({ lead, reasons: feat.recoveryReasons(lead) }))
+          .filter((x) => x.reasons.length);
+        return send(res, 200, { queue, count: queue.length });
+      }
+      if (path === '/reports/conversion' && req.method === 'GET') {
+        if (!can(auth, 'reports.view')) return send(res, 403, { error: 'no permission: reports.view' });
+        const T = auth.tenant_id;
+        const n = (sql) => db.prepare(sql).get(T).n;
+        return send(res, 200, feat.conversionFunnel({
+          leads: n('SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0'),
+          quoted: n('SELECT COUNT(DISTINCT lead_id) n FROM quotes WHERE tenant_id=?'),
+          approved: n("SELECT COUNT(*) n FROM leads WHERE tenant_id=? AND is_demo=0 AND status IN ('APPROVED','CLOSED')"),
+          jobs: n("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND status<>'CANCELLED'") }));
+      }
+      const mCb = path.match(/^\/leads\/([^/]+)\/callback$/);
+      if (mCb && req.method === 'POST') {
+        if (!can(auth, 'leads.edit')) return send(res, 403, { error: 'no permission: leads.edit' });
+        const b = await readBody(req);
+        const lead = leadRow(db, mCb[1], auth.tenant_id);
+        if (!lead) return send(res, 404, { error: 'lead not found' });
+        if (!b.callback_at || Number.isNaN(Date.parse(b.callback_at))) return send(res, 400, { error: 'callback_at required (date/time)' });
+        db.prepare('UPDATE leads SET callback_at=?, follow_up_at=?, updated_at=? WHERE id=? AND tenant_id=?')
+          .run(b.callback_at, b.callback_at, now(), lead.id, auth.tenant_id);
+        audit(db, auth.tenant_id, auth.user_id, 'callback_scheduled', 'lead', lead.id, { callback_at: b.callback_at });
+        return send(res, 200, { lead: leadRow(db, lead.id, auth.tenant_id) });
+      }
       if (path === '/outbox/process' && req.method === 'POST') {
         if (!can(auth, 'outbox.process')) return send(res, 403, { error: 'no permission: outbox.process' });
         return send(res, 200, await processOutbox(db));
