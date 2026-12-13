@@ -98,42 +98,44 @@
   #saveLeadSection[hidden]{display:none}
   @media (min-width:800px){ main{display:grid;grid-template-columns:1fr 1fr;align-items:start} .talk{grid-column:1/-1;order:-1} header{padding:34px 30px 24px} }
 
-  /* Premium black/orange glass theme */
-  body{background:radial-gradient(900px 500px at 85% -5%,rgba(255,122,0,.28),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(255,122,0,.12),transparent 55%),#0a0c0f;color:#f4f6f8}
-  .topnav{background:rgba(10,12,15,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,122,0,.35)}
-  .topnav a{color:#e8edf2;border-color:rgba(255,255,255,.22)}
-  .topnav a.active{background:linear-gradient(135deg,#ff8a1e,#f06400);color:#16100a;border-color:#ff8a1e}
+  /* Client brand visual tokens: red #AA0019, bg #F5F5F6, ink #17191D */
+  body{background:radial-gradient(900px 520px at 88% -5%,rgba(170,0,25,.14),transparent 60%),radial-gradient(700px 500px at -10% 35%,rgba(170,0,25,.07),transparent 55%),#F5F5F6;color:#17191D}
+  .topnav{position:sticky;top:12px;z-index:20;margin:12px 14px 0;border-radius:999px;padding:8px;background:rgba(255,255,255,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(23,25,29,.1);box-shadow:0 14px 36px rgba(23,25,29,.14)}
+  .topnav a{color:#17191D;border:none;border-radius:999px;padding:12px 8px}
+  .topnav a.active{background:#AA0019;color:#fff}
+  .accent{color:#AA0019}
+  button,.link-btn{border-radius:999px}
 
   .page{background:transparent;box-shadow:none}
-  header{background:linear-gradient(145deg,rgba(255,122,0,.16),rgba(255,255,255,.04) 45%,rgba(0,0,0,.25));border-bottom:1px solid rgba(255,122,0,.35);padding:38px 24px 28px}
-  header h1{font-size:34px;letter-spacing:.3px} header .sub{color:#ff9a3d;font-size:22px}
-  header .plain{color:#d8dee6;max-width:720px}
-  .live-banner{background:rgba(28,124,60,.22);color:#8fe3ae;border-bottom:1px solid rgba(80,200,120,.35)}
-  main{gap:20px;padding:24px 18px 44px}
-  section{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:22px;padding:26px;box-shadow:0 18px 44px rgba(0,0,0,.38);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-  section h2{color:#fff;font-size:24px} .talk h2{font-size:30px}
-  ul.plain-list li::before{color:#ff8a1e}
-  .voice-status{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#eef2f6}
-  .voice-status.ok{background:rgba(28,124,60,.22);border-color:rgba(80,200,120,.4);color:#a9ecc0}
-  .voice-note,.vin-help{color:#b9c3cf}
-  .btn-talk{background:linear-gradient(135deg,#ffa03d,#f06400);color:#1a1208;border-radius:18px;padding:24px 18px;font-size:25px;box-shadow:0 14px 34px rgba(240,100,0,.42)}
-  .btn-talk:disabled{background:#6b5a4a;color:#e8ded4;box-shadow:none}
-  .btn-plain{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.4)}
-  .btn-sound{background:#ff8a1e;color:#1a1208}
-  .try-saying span{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
-  .live-tag{background:rgba(255,122,0,.16);color:#ffb26b;border-color:rgba(255,122,0,.45)}
-  .said b{color:#ff9a3d}
-  .request-card{background:rgba(0,0,0,.28);border-color:rgba(255,122,0,.35);border-radius:18px;padding:20px}
-  .request-card .where,.row .k{color:#aeb9c5}.row{border-bottom-color:rgba(255,255,255,.1)}
-  .trust-chip{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#e8edf2}
-  .step-num{background:linear-gradient(135deg,#ffa03d,#f06400);color:#1a1208}
-  .never{background:rgba(179,38,30,.14);border-color:rgba(255,120,110,.35)} .never h2{color:#ffb3ad}
-  .emergency{background:rgba(179,38,30,.18);border-color:rgba(255,120,110,.4);color:#ffc4bf}
-  .link-btn{background:linear-gradient(135deg,#ffa03d,#f06400);color:#1a1208;border-radius:16px;padding:18px}
-  .save-form label{color:#ffb26b}
-  .save-form input,.save-form select{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.22);color:#fff}
-  footer{color:#93a1af}
-  @media (max-width:640px){header h1{font-size:29px}.talk h2{font-size:26px}section{padding:22px 18px}.btn-talk{font-size:23px;padding:22px 14px}}
+  header{background:transparent;color:#17191D;padding:36px 24px 24px}
+  header h1{font-size:36px;letter-spacing:-.5px} header .sub{color:#AA0019;font-size:23px}
+  header .plain{color:#454c57;max-width:720px}
+  .live-banner{margin:0 18px;border-radius:999px;background:rgba(28,124,60,.12);color:#1c5c33;border:1px solid rgba(28,124,60,.25)}
+  main{gap:20px;padding:22px 18px 44px}
+  section{background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);border-radius:24px;padding:28px;box-shadow:0 18px 44px rgba(23,25,29,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  section h2{color:#17191D;font-size:25px;letter-spacing:-.3px}.talk h2{font-size:31px}
+  ul.plain-list li::before{color:#AA0019}
+  .voice-status{background:rgba(245,245,246,.9);border-color:rgba(23,25,29,.1);color:#17191D;border-radius:18px}
+  .voice-status.ok{background:rgba(28,124,60,.12);border-color:rgba(28,124,60,.3);color:#1c5c33}
+  .voice-note,.vin-help{color:#5c6470}
+  .btn-talk{background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;border-radius:999px;padding:24px 18px;font-size:25px;box-shadow:0 16px 36px rgba(170,0,25,.34)}
+  .btn-talk:disabled{background:#b8a7aa;box-shadow:none}
+  .btn-plain{background:#fff;color:#17191D;border:2px solid rgba(23,25,29,.2);border-radius:999px}
+  .btn-end{border-radius:999px}.btn-sound{background:#17191D;color:#fff;border-radius:999px}
+  .try-saying span{background:rgba(245,245,246,.95);border:1px solid rgba(23,25,29,.07);border-radius:16px}
+  .live-tag{background:rgba(170,0,25,.09);color:#AA0019;border-color:rgba(170,0,25,.25)}
+  .said b{color:#AA0019}
+  .request-card{background:rgba(255,255,255,.85);border:1px solid rgba(23,25,29,.1);border-radius:24px;padding:22px;box-shadow:0 12px 32px rgba(23,25,29,.08)}
+  .request-card .where,.row .k{color:#5c6470}.row{border-bottom-color:rgba(23,25,29,.08)}
+  .trust-chip{background:rgba(255,255,255,.85);border-color:rgba(23,25,29,.12);color:#333a44}
+  .step-num{background:#AA0019;color:#fff}
+  .never{background:rgba(170,0,25,.06);border-color:rgba(170,0,25,.2)}.never h2{color:#AA0019}
+  .emergency{background:rgba(170,0,25,.08);border-color:rgba(170,0,25,.25);color:#8c0015;border-radius:18px}
+  .link-btn{background:linear-gradient(135deg,#c4001f,#AA0019);color:#fff;border-radius:999px;padding:18px}
+  .save-form label{color:#17191D}
+  .save-form input,.save-form select{background:#fff;border-color:rgba(23,25,29,.18);color:#17191D;border-radius:16px}
+  footer{color:#6b7280}
+  @media (max-width:640px){header h1{font-size:30px}.talk h2{font-size:27px}section{padding:23px 19px}.btn-talk{font-size:23px;padding:22px 14px}}
 </style>
 </head>
 <body>
@@ -144,7 +146,7 @@
   </nav>
 
   <header>
-    <h1>Famous Auto Glass</h1>
+    <h1>Famous <span class="accent">Auto Glass</span></h1>
     <div class="sub">AI Receptionist</div>
     <p class="plain">When nobody can pick up the shop phone, the AI receptionist
       answers, takes the customer's details, and your team calls back with a quotation.
@@ -155,7 +157,7 @@
   <main>
 
     <section aria-labelledby="how-heading">
-      <h2 id="how-heading">How it works on your number</h2>
+      <h2 id="how-heading">How it works <span class="accent">on your number</span></h2>
       <div class="steps">
         <div class="step-row"><div class="step-num">1</div><p><strong>Your phone rings first.</strong> In shop hours your team gets the first seconds to answer (final ring time confirmed on your carrier). Sunday hours work the same way, until 4 PM. After hours, the AI answers straight away.</p></div>
         <div class="step-row"><div class="step-num">2</div><p><strong>If nobody answers, the AI picks up</strong> and takes the essentials — name, phone, city, car, glass needed, home visit or shop visit, insurance or paying themselves. Email and VIN only if the customer has them handy.</p></div>
@@ -164,7 +166,7 @@
     </section>
 
     <section class="talk" aria-labelledby="talk-heading">
-      <h2 id="talk-heading">Talk to the AI receptionist</h2>
+      <h2 id="talk-heading">Talk to the <span class="accent">AI receptionist</span></h2>
       <p>Talk to her right here in your browser, or call the shop number.</p>
       <div class="voice-status" id="voiceStatus" role="status" aria-live="polite">
         Connecting to the AI receptionist…
