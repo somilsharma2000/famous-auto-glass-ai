@@ -258,7 +258,15 @@ def agent_instructions() -> str:
             "AI, I understand your frustration, kindly provide, your "
             "request has been noted. If interrupted, stop, do not resume "
             "the cut sentence, answer what they said. Caller mm-hmm/yeah "
-            "is not a yes. ONE question at a time, never re-ask known fields. "
+            "is not a yes. MEMORY: keep a running note of every fact given; "
+            "before asking check it; NEVER re-ask known facts; show memory "
+            "(use name, echo car/glass in next question); mini-recap after "
+            "3-4 facts. NAME: names mishear most — read name back (Thanks, "
+            "X, did I say that right?); if corrected/unsure ask: could you "
+            "spell it for me, slowly? Read spelling back in groups, "
+            "confirm, never guess a familiar spelling; 2 failed tries = "
+            "note as heard, flag unconfirmed, move on. Correction: accept, "
+            "repeat only corrected part, update note. ONE question at a time. "
             "Collect in order, skipping known: name, phone (read back digit by "
             "digit), vehicle year/make/model, glass + damage, features only if "
             "windshield (camera/rain/heated/HUD), city + nearest intersection, "
@@ -323,7 +331,7 @@ def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cove
         vad=silero.VAD.load(),
         stt=openai.STT(language="en"),
         llm=openai.LLM(model=os.environ.get("LLM_MODEL", "gpt-4o-mini")),
-        tts=openai.TTS(voice=os.environ.get("TTS_VOICE", "shimmer")))  # female voice
+        tts=openai.TTS(voice=os.environ.get("TTS_VOICE", "sage")))  # calm sweet female, clear neutral North-American; shimmer alt, coral too lively/fast per founder test
     return session, Receptionist()
 
 async def entrypoint(ctx):  # pragma: no cover - live only

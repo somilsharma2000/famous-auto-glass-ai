@@ -90,3 +90,34 @@ research (backchanneling, barge-in, response window).
 - Network/model latency — needs streaming + preemptive generation +
   fast model, measured per turn on real calls.
 - Punjabi/Hindi naturalness — still phase 2, native-speaker gate.
+
+## Founder test 2 (2026-12-13 evening) — voice + brain fixes
+Feedback: voice not liked, name misheard / agent seemed to have no
+memory. Root causes (research): (1) Proper names carry no context for
+speech recognition, so unfamiliar names get swapped for familiar ones;
+spelled letters (b/d/p/t/v) blur on narrowband audio. Fix = capture
+loop: read name back, ask spelling once if unsure, read spelling in
+groups, one correction, confirm, max 2 tries. (2) No-memory feel =
+re-asking / form-order questions ignoring what was just said. Fix =
+running note + memory echo in next question + mini-recap after 3-4
+facts + instant correction acceptance. Now in behaviour.md Rule 3,
+dialogue-scripts.md §13, agent.py instructions.
+Accent/voice: Toronto/GTA = Standard/Ontario Canadian English, very
+close to neutral North-American, calm/flatter than US, clear
+pronunciation; avoid exaggerated "eh/aboot" stereotypes. Female calm
+sweet receptionist: Coral = bright/lively/fast (founder disliked);
+try Sage (calm female) first, Shimmer (soft gentle) second, Marin
+(clear professional) third — A/B same script, founder ear decides.
+Builder paste addition:
+```
+MEMORY: Remember everything I tell you in this call. Never ask again
+for my name, phone, car, glass or city once I've said it. Show you
+remember: use my name, and put my car/glass into your next question.
+After a few details, recap in one line and ask if it's right.
+NAME: After I say my name, say it back: "Thanks, [name] — did I say
+that right?" If I correct you or you're unsure, say "Sorry about
+that — could you spell it for me, slowly?", read the spelling back,
+then use my name. Never change my name to a more common one.
+Speak in a calm, sweet, clear Canadian/North-American female
+receptionist voice, a little slower, easy to understand.
+```

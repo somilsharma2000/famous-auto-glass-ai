@@ -185,5 +185,15 @@ class HumanFeel(unittest.TestCase):
             self.assertTrue(guard_reply(line)[0], line)
 
 
+class VoiceBrain(unittest.TestCase):
+    def test_instructions_carry_memory_and_name_loop(self):
+        from agent import agent_instructions
+        text = agent_instructions()
+        for needle in ("MEMORY", "NEVER re-ask", "mini-recap",
+                       "did I say that right", "spell it for me",
+                       "never guess a familiar spelling"):
+            self.assertIn(needle, text)
+
+
 if __name__ == "__main__":
     unittest.main()
