@@ -35,7 +35,6 @@ test('schema-invalid enums/types rejected 400, not stored', async (t) => {
   const bads = [
     { provider_call_id: 'b1', caller_phone: '+1', vin_status: 'confirmed' },
     { provider_call_id: 'b2', caller_phone: '+1', paying: 'cash' },
-    { provider_call_id: 'b3', caller_phone: '+1', vin: 'SHORT' },
     { provider_call_id: 'b4', caller_phone: '+1', vehicle_year: 'abc' },
     { provider_call_id: 'b5', caller_phone: '+1', missing_fields: 'name' },
     { provider_call_id: 123, caller_phone: '+1' },
@@ -46,6 +45,8 @@ test('schema-invalid enums/types rejected 400, not stored', async (t) => {
   const ok = await call(base, 'ai-tok', { provider_call_id: 'ok1', caller_phone: '+16475550102',
     vin_status: 'verified', paying: 'insurance', urgency_class: 'accident_related' });
   assert.equal(ok.status, 201);
+  const q = await call(base, 'ai-tok', { provider_call_id: 'b3', caller_phone: '+16475550109', vin: 'SHORT' });
+  assert.equal(q.status, 201); // V7 quarantine, lead not lost
 });
 
 test('repeat caller contact details refresh, quote sent_via validated', async (t) => {

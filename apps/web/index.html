@@ -504,7 +504,8 @@ var requests = [
 var qs = new URLSearchParams(location.search);
 var _apiParam = (qs.get("api") || "").replace(/\/$/, "");
 /* Security: never send login to an address from the link. Only local dev allowed. */
-var API_BASE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(_apiParam) ? _apiParam : "";
+var API_BASE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(_apiParam) ? _apiParam
+  : (_apiParam === location.origin ? _apiParam : ""); // same-origin hosted API only, never foreign link
 var API_TOKEN = sessionStorage.getItem("fag_session") || ""; // login session only, never URL token
 var apiMode = false;
 
@@ -651,6 +652,12 @@ var searchQuery = "";
 var currentId = null;
 
 function byId(id) { return requests.find(function(r) { return r.id === id; }); }
+document.addEventListener("click", function(e) {
+  var c = e.target.closest("[data-call-id]");
+  if (c) { e.stopPropagation(); callCustomer(c.getAttribute("data-call-id")); return; }
+  var d = e.target.closest("[data-card-id]");
+  if (d) openDetail(d.getAttribute("data-card-id"));
+});
 function pillClass(s) { return "pill " + s.split(" ")[0]; }
 
 function pipelineStage(r) {
@@ -737,7 +744,7 @@ function renderList() {
     if (r.urgent && r.status === "New") top = '<div class="urgent-line">🔴 URGENT — ' + r.urgent + '</div>';
     else if (r.night && r.status === "New") top = '<div class="night-line">Night call — call back this morning</div>';
     var where = r.city + (r.intersection ? ", near " + r.intersection : "") + " · " + r.place;
-    return '<div class="card' + (r.urgent && r.status === "New" ? " urgent" : "") + '" onclick="openDetail(' + JSON.stringify(r.id) + ')">' +
+    return '<div class="card' + (r.urgent && r.status === "New" ? " urgent" : "") + '" data-card-id="' + esc(r.id) + '" role="button" tabindex="0">' +
       top +
       '<div class="card-top"><div class="name">' + r.name + '</div><div class="time">' + r.time + '</div></div>' +
       '<div class="car">' + r.car + ' — ' + r.glass + '</div>' +
@@ -747,8 +754,8 @@ function renderList() {
       '<div class="assigned">' + (r.assignedTo ? "Assigned to " + r.assignedTo : "Not assigned yet") + '</div>' +
       '<div class="next-step">' + nextStep(r) + '</div>' +
       '<div class="card-buttons">' +
-        '<button class="btn-call" onclick="event.stopPropagation(); callCustomer(' + JSON.stringify(r.id) + ')">📞 Call customer</button>' +
-        '<button class="btn-plain" onclick="event.stopPropagation(); openDetail(' + JSON.stringify(r.id) + ')">See details ›</button>' +
+        '<button class="btn-call" data-call-id="' + esc(r.id) + '">📞 Call customer</button>' +
+        '<button class="btn-plain" data-card-id="' + esc(r.id) + '">See details ›</button>' +
       '</div></div>';
   }).join("");
 }

@@ -249,13 +249,14 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     const params = Object.fromEntries(new URLSearchParams(raw));
     // Webhook fail-closed: in production, no token / no public URL =
     // refuse. An unsigned webhook must never create leads or routing.
-    const isProd = (process.env.APP_MODE || process.env.NODE_ENV) === 'production';
-    if (isProd && (!process.env.TWILIO_AUTH_TOKEN || !process.env.PUBLIC_BASE_URL)) {
+    const mode = process.env.APP_MODE || process.env.NODE_ENV || 'local';
+    const isLocal = ['local','development','dev','test'].includes(mode);
+    if (!isLocal && (!process.env.TWILIO_AUTH_TOKEN || !process.env.PUBLIC_BASE_URL)) {
       res.writeHead(503, { 'content-type': 'text/plain' });
       return res.end('webhook verification not configured');
     }
     if (process.env.TWILIO_AUTH_TOKEN) {
-      const url = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '') + path;
+      const url = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '') + req.url; // full URL incl. query (F-02)
       const data = url + Object.keys(params).sort().map((k) => k + params[k]).join('');
       const expected = crypto.createHmac('sha1', process.env.TWILIO_AUTH_TOKEN)
         .update(data).digest('base64');
@@ -381,7 +382,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         if (b.is_demo !== undefined && typeof b.is_demo !== 'boolean') return bad('is_demo');
         if (b.vin_status && !VIN_STATUS.includes(b.vin_status)) return bad('vin_status');
         if (b.paying && !PAYING.includes(b.paying)) return bad('paying');
-        if (b.vin && !(typeof b.vin === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/i.test(b.vin))) return bad('vin');
+        if (b.vin && !(typeof b.vin === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/i.test(b.vin))) { b.vin = null; b.vin_status = 'unverified'; b.missing_fields = [...(b.missing_fields||[]), 'vin_check']; } // V7 quarantine
         if (b.vehicle_year !== undefined && b.vehicle_year !== null &&
             !(Number.isInteger(b.vehicle_year) && b.vehicle_year >= 1980 && b.vehicle_year <= 2100)) return bad('vehicle_year');
         if (b.missing_fields !== undefined &&
@@ -408,9 +409,24 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
             const lead = db.prepare('SELECT id FROM leads WHERE tenant_id=? AND call_id=?')
               .get(T, existing.id);
             if (lead) {
+              // V6/F-10 correction merge: newer non-empty fields win
+              db.prepare(`UPDATE leads SET city=COALESCE(?,city),
+                service_needed=COALESCE(?,service_needed),
+                summary_two_lines=COALESCE(?,summary_two_lines),
+                preferred_timing=COALESCE(?,preferred_timing),
+                message_consent=COALESCE(?,message_consent), updated_at=?
+                WHERE id=? AND tenant_id=?`).run(b.city||null,
+                b.service_needed||null, b.summary_two_lines_plain||null,
+                b.preferred_timing||null,
+                b.message_consent===undefined||b.message_consent===null?null:(b.message_consent?1:0),
+                t, lead.id, T);
+              if (b.customer_name || b.email)
+                db.prepare(`UPDATE customers SET name=COALESCE(?,name),
+                  email=COALESCE(?,email) WHERE tenant_id=? AND phone=?`)
+                  .run(b.customer_name||null, b.email||null, T, b.caller_phone);
               db.exec('COMMIT');
-              return send(res, 200, { duplicate: true, call_id: existing.id,
-                lead: leadRow(db, lead.id, T) });
+              return send(res, 200, { duplicate: true, merged: true,
+                call_id: existing.id, lead: leadRow(db, lead.id, T) });
             }
             // Recovery: call exists but lead missing (pre-transaction crash
             // legacy) — fall through and create the lead for THIS call,

@@ -73,9 +73,13 @@ async function handler(req, res) {
     try {
       const rows = (await redis(env, ["LRANGE", KEY, 0, MAX_LEADS - 1])) || [];
       const now = Date.now();
-      const leads = rows.map((r) => { try { return JSON.parse(r); } catch { return null; } })
+      let leads = rows.map((r) => { try { return JSON.parse(r); } catch { return null; } })
         .filter((l) => l && Date.parse(l.expires_at) > now);
-      return send(res, 200, { leads, storage: "shared-demo-store" });
+      const readToken = process.env.DEMO_LEADS_READ_TOKEN || "";
+      const authed = readToken && (req.headers||{}).authorization === "Bearer " + readToken;
+      if (!authed) leads = leads.map((l) => ({ ...l, summary: "",
+        phone: l.phone ? "***-***-" + String(l.phone).replace(/\D/g,"").slice(-4) : "" }));
+      return send(res, 200, { leads, storage: "shared-demo-store", masked: !authed });
     } catch { return send(res, 502, { error: "Request service unavailable" }); }
   }
   if (req.method !== "POST") {

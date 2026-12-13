@@ -89,6 +89,12 @@ NEVER_PROMISE = [
     r"you need (a )?(full )?replacement", r"repair (is|will be) (enough|sufficient|fine)",
     r"no need to replace",
     r"\b(cheapest|best price|lowest price|best[- ]rated|top[- ]rated)\b",
+    # P0 paraphrase corpus 2026-12-13 (audit V2 bypasses)
+    r"\b(three|two|four|five|six|seven|eight|nine|ten)[- ](fifty|twenty|thirty|forty|sixty|seventy|eighty|ninety)\b",
+    r"won'?t pay a cent", r"not a cent", r"insurer pays", r"insurance pays",
+    r"pays (it )?all", r"consider it booked", r"lifetime coverage",
+    r"coverage for life", r"you'?re all set for", r"we'?ll take care of (the )?(cost|bill)",
+    r"no bill", r"on the house", r"we'?ll handle everything",
 ]
 # Approved refusal/negation phrasing must not trip the guard (QA 2026-12-13:
 # "I can't promise coverage" and "feel free" were BLOCKED). Stripped before scan.
@@ -153,6 +159,20 @@ def classify_urgency(text: str) -> str:
         return "high_priority"  # backend enum; 'urgent' alone is NOT critical
     return "normal"
 
+def emergency_watcher(text: str) -> bool:
+    """Deterministic transcript watcher (V3): True = interrupt, 911 first."""
+    return classify_urgency(text or "") == "critical_safety"
+def quarantine_fields(lead: dict) -> dict:
+    """V7: one bad field never rejects whole lead; flag unverified."""
+    lead = dict(lead)
+    vin = str(lead.get("vin") or "")
+    if vin and not re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", vin, re.I):
+        lead["vin_status"] = "unverified"; lead.pop("vin", None)
+        lead.setdefault("missing_fields", []).append("vin_check")
+    em = str(lead.get("email") or "")
+    if em and "@" not in em:
+        lead.pop("email", None); lead.setdefault("missing_fields", []).append("email_check")
+    return lead
 def emergency_line() -> str:
     return "If anyone is injured or in immediate danger, please call 911 now."
 
@@ -195,7 +215,7 @@ def build_lead(call_id: str, *, caller_phone: str, customer_name: str = "",
                service_needed: str = "", glass_position: str = "",
                damage_type: str = "", nearest_intersection: str = "",
                mobile_service: str = "", paying: str = "",
-               preferred_time: str = "", summary: str = "") -> dict:
+               preferred_time: str = "", summary: str = "", message_consent=None) -> dict:
     """Pure payload builder (unit-tested). call_id MUST be unique per call:
     using the phone number would dedupe a repeat caller into the old lead."""
     if not call_id or call_id == caller_phone:
@@ -221,11 +241,12 @@ def build_lead(call_id: str, *, caller_phone: str, customer_name: str = "",
                       else "not_asked",
             "summary_two_lines_plain": summary[:500] or None,
             "urgency_class": classify_urgency(summary),
+            "message_consent": message_consent if isinstance(message_consent, bool) else None,
             "price_promised_by_ai": False}
     lead["missing_fields"] = [k for k in
         ("customer_name", "email", "city", "vehicle_year", "service_needed")
         if not lead.get(k)]
-    return {k: v for k, v in lead.items() if v is not None}
+    return quarantine_fields({k: v for k, v in lead.items() if v is not None})
 
 async def guard_stream(chunks):
     """Sentence-buffer LLM text through guard_reply before TTS speaks it.
@@ -246,8 +267,19 @@ async def guard_stream(chunks):
 # Env: LIVEKIT_URL/API_KEY/API_SECRET (LiveKit Cloud free), OPENAI_API_KEY
 # (STT+LLM+TTS default), API_URL/API_TOKEN (backend, role ai).
 # Swap providers via env later; English only this phase.
+PROMPT_VERSION = "2026-12-13-p0"
+def prompt_hash() -> str:
+    import hashlib
+    return hashlib.sha256(agent_instructions().encode()).hexdigest()[:12]
 def agent_instructions() -> str:
-    return (load_brain() + "\n\nENGLISH ONLY for now (founder ruling): if the "
+    # Compiled slim prompt (V8): approved facts only, no banned numbers,
+    # no multilingual scripts/placeholders/provider names in runtime prompt.
+    return ("You are the calm, sweet female AI receptionist for Famous Auto "
+            "Glass, Toronto/GTA. Clear neutral Canadian English. Shop: "
+            "windshield/side/rear glass, chip repair, mobile service, ADAS "
+            "calibration, insurance-claim help. Hours/routing: shop phone "
+            "rings first in hours, you answer if nobody picks up; after "
+            "hours you take details for morning callback. ENGLISH ONLY for now (founder ruling): if the "
             "caller uses another language, reply in simple English, record the "
             "language preference + phone for callback, never fake fluency. "
             "HUMAN FEEL: max 2 short sentences (~25 words) per turn, then "
@@ -298,7 +330,8 @@ def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cove
                             glass_position: str = "", damage_type: str = "",
                             nearest_intersection: str = "",
                             mobile_service: str = "", paying: str = "",
-                            preferred_time: str = "", summary: str = "") -> str:
+                            preferred_time: str = "", summary: str = "",
+                            message_consent: str = "") -> str:
             """Save the enquiry once essentials are collected and read back.
             mobile_service: 'mobile' or 'shop'. paying: 'insurance' or
             'customer_himself'."""
@@ -313,7 +346,9 @@ def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cove
                               damage_type=damage_type,
                               nearest_intersection=nearest_intersection,
                               mobile_service=mobile_service, paying=paying,
-                              preferred_time=preferred_time, summary=summary)
+                              preferred_time=preferred_time, summary=summary,
+                              message_consent=(True if message_consent == "yes"
+                                else False if message_consent == "no" else None))
             try:
                 await asyncio.to_thread(post_lead, lead)  # never block audio
             except Exception:  # noqa: BLE001 - honest failure, no false promise
@@ -321,6 +356,24 @@ def build_session(call_id: str = "", caller_phone: str = ""):  # pragma: no cove
                         "saved, ask the caller to call 647-513-0423 in shop "
                         "hours. Do NOT promise a callback.")
             return "Saved. Tell the caller the technician will confirm and send a quotation."
+        @function_tool()
+        async def save_partial(self, customer_name: str = "", summary: str = "") -> str:
+            """Save partial details early / on drop risk (V6)."""
+            lead = build_lead(self._call_id, caller_phone=self._caller_phone or "unknown",
+                              customer_name=customer_name, summary=summary or "Partial call")
+            try:
+                await asyncio.to_thread(post_lead, lead)
+                return "Partial saved."
+            except Exception:
+                return "NOT SAVED."
+        @function_tool()
+        async def transfer_to_human(self) -> str:
+            """V5 honest transfer: no SIP transfer wired yet — never lie."""
+            if not os.environ.get("TRANSFER_NUMBER"):
+                return ("TRANSFER UNAVAILABLE. Apologise, take name+phone, "
+                        "save_lead, say team will call back. Never say "
+                        "transferring or connected.")
+            return "TRANSFER UNAVAILABLE in this build; take callback details."
     try:  # newer livekit-agents: nested turn_handling options
         from livekit.agents import TurnHandlingOptions
         turn_kw = {"turn_handling": TurnHandlingOptions(**turn_handling_config())}

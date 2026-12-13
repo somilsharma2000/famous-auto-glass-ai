@@ -24,7 +24,24 @@ function clientIp(req) {
   return (req.socket && req.socket.remoteAddress) || "unknown";
 }
 
-module.exports = function handler(req, res) {
+async function sharedCapHit(cap) {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+  const tok = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+  if (!url || !tok) return false;
+  const day = new Date().toISOString().slice(0,10);
+  const r = await fetch(url.replace(/\/$/,""), { method:"POST",
+    headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json"},
+    body: JSON.stringify(["INCR","fag:demo:token:"+day]) });
+  if (!r.ok) return true; // fail closed on store error
+  const n = (await r.json()).result;
+  if (n === 1) await fetch(url.replace(/\/$/,""), { method:"POST",
+    headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json"},
+    body: JSON.stringify(["EXPIRE","fag:demo:token:"+day,90000]) }).catch(()=>{});
+  return n > cap;
+}
+module.exports = async function handler(req, res) {
+  if (process.env.DEMO_VOICE_DISABLED === "1")
+    return send(res, 503, { error: "live voice is off right now" });
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return send(res, 405, { error: "method not allowed" });
@@ -51,6 +68,8 @@ module.exports = function handler(req, res) {
   if (globalCount >= dailyCap) {
     return send(res, 429, { error: "Please try again tomorrow" });
   }
+  if (await sharedCapHit(dailyCap).catch(() => true))
+    return send(res, 429, { error: "Please try again tomorrow" });
   globalCount++;
   recent.push(nowMs);
   hits.set(ip, recent);

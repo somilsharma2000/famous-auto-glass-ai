@@ -369,9 +369,9 @@
       .then(function (j) {
         els.saveLeadStatus.textContent = j && j.saved
           ? "Request received. Your team will see it on the technician screen and call you back with a quotation."
-          : "Request received. Open the technician screen to see it at the top.";
+          : "Saved on this phone only — please also call the shop so the team definitely gets it.";
       }).catch(function () {
-        els.saveLeadStatus.textContent = "Request received. Open the technician screen to see it at the top.";
+        els.saveLeadStatus.textContent = "Could not send just now — saved on this phone only. Please call the shop.";
       });
   });
 

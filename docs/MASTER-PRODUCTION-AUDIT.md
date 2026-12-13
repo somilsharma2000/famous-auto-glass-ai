@@ -284,3 +284,21 @@ spike. Named on-call (founder→client owner escalation), carrier
 fallback to shop phone, kill switch for AI/demo, rollback to pinned
 version, client incident message template, monthly routing check
 call + never-promise probe.
+
+## P0 fix batch applied 2026-12-13 (code, regression green)
+1. Webhook fail-closed every non-local mode + full-URL signature; demo
+   leads GET masked unauth (full only DEMO_LEADS_READ_TOKEN); token
+   shared-store cap + DEMO_VOICE_DISABLED kill switch. Provider-side
+   budget cap still BLOCKED (account setting).
+2. Cards data-id delegation (string IDs clickable); same-origin hosted
+   API allowed, foreign never; demo "received" only on confirmed save.
+   Dashboard/admin server auth still BLOCKED hosted backend.
+3. Compiled slim prompt (~2.1k chars) + PROMPT_VERSION/hash. Builder
+   agent sync still BLOCKED (browser/parent) — single prompt source is
+   agent_instructions() in repo.
+4. emergency_watcher deterministic; transfer tool honest-unavailable
+   (real SIP transfer BLOCKED carrier); save_partial tool; correction
+   merge on duplicate; bad VIN/email quarantine.
+5. Paraphrase patterns (three-fifty/won't pay a cent/insurer pays/
+   consider it booked/lifetime coverage…); message_consent end-to-end
+   build_lead→backend→WhatsApp gate. Semantic gate still open.
