@@ -159,11 +159,12 @@ raha hai." Fixes are wording + timing, in that order of honesty:
 prompt tuning cannot make a synthetic voice fully human (see
 docs/VOICE-TUNING.md for voice/latency settings + limits).
 
-- **Ack bank — rotate, never repeat back-to-back:** "Got it." /
-  "Okay, thanks." / "Perfect." / "No problem." / "That helps." /
+- **Ack bank — sparse, rotate, never "Got it" opener:** answer
+  directly first, ack at most every other turn: "Okay, thanks." /
+  "Perfect." / "No problem." / "That helps." /
   bad news → "Oh no, sorry to hear that." / correction → "Thanks,
   fixed that."
-- **Echo, don't parrot:** "2019 Corolla, got it." not "You have stated
+- **Echo, don't parrot:** "2019 Corolla, okay." not "You have stated
   your vehicle is a 2019 Toyota Corolla."
 - **Two sentences max, then stop.** If a script above is longer, split
   it across turns with the caller's answer in between.

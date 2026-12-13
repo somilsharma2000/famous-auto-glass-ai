@@ -12,18 +12,21 @@ import asyncio, json, os, re, urllib.error, urllib.request, uuid
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parents[2] / "packages" / "business-rules"
-GREETING = ("Hi, thanks for calling Famous Auto Glass. I'm the AI receptionist. "
-            "How can I help with your vehicle glass today?")
+# Greeting-first (Vapi firstMessageMode=assistant-speaks-first concept):
+# agent speaks immediately on join, short + survives losing first word.
+GREETING = ("Hi, thanks for calling Famous Auto Glass. I'm the AI receptionist — "
+            "what happened to your glass?")
 # After-hours variant per dialogue-scripts.md §1 (not yet wired: entrypoint
 # always speaks GREETING — routing context must select this, QA 2026-12-13).
 GREETING_AFTER_HOURS = ("Thanks for calling Famous Auto Glass. I'm the AI assistant. "
                         "The shop is closed right now, but I can take all your details "
                         "and the team will call you back in the morning. First — is "
                         "your car safe to drive, or is this urgent?")
-# Speak a short ack first while the LLM thinks (latency design), and ROTATE:
-# the same ack every turn is a top robot tell (founder feedback 2026-12-13).
-SHORT_ACKS = ["Got it.", "Okay, thanks.", "Perfect.", "No problem.",
-              "That helps, thanks.", "Alright."]
+# Founder retest 2026-12-13: every reply starting "Got it" = robot tell,
+# and 6-7s silence before it. NO ack-first opener: answer directly, ack
+# only sometimes (<= every other turn), varied, never "Got it" as opener.
+SHORT_ACKS = ["Okay, thanks.", "Perfect.", "No problem.",
+              "That helps, thanks.", "Alright.", "Thanks for that."]
 THINKING_FILLERS = ["Let me just note that down."]  # max ~2x per call
 
 def next_ack(index: int, previous: str = "") -> str:
@@ -35,17 +38,20 @@ def next_ack(index: int, previous: str = "") -> str:
 
 def turn_handling_config() -> dict:
     """Human-feel timing (LiveKit docs, turn-taking tuning, checked
-    2026-12-13): endpointing min 0.45s feels responsive without cutting
-    callers mid-thought; max 3.0s gives room to read a phone/VIN aloud;
-    interruption needs 0.35s of real speech so a cough/backchannel does
-    not kill the agent mid-sentence, false interruptions resume;
-    preemptive generation starts the LLM before the turn is confirmed
-    (biggest perceived-latency win). NOT live-proven yet."""
+    Vapi-concept adoption 2026-12-13 (docs/VAPI-VS-LIVEKIT-LATENCY.md):
+    Vapi startSpeakingPlan smart endpointing = LiveKit turn detector +
+    endpointing min 0.3s (detector default, was 0.45) / max 2.5s (was 3.0);
+    Vapi stopSpeakingPlan (numWords/voiceSeconds/backOff) = interruption
+    min_duration 0.2s + min_words 1 + false-interruption resume;
+    preemptive generation + preemptive TTS start LLM/TTS before turn is
+    confirmed (biggest perceived-latency win, some wasted compute).
+    Founder measured 6-7s on builder agent, which exposes none of these
+    knobs — repo agent must be the live one to get them. NOT live-proven."""
     return {
-        "endpointing": {"mode": "dynamic", "min_delay": 0.45, "max_delay": 3.0},
-        "interruption": {"enabled": True, "min_duration": 0.35,
+        "endpointing": {"mode": "dynamic", "min_delay": 0.3, "max_delay": 2.5},
+        "interruption": {"enabled": True, "min_duration": 0.2,
                          "min_words": 1, "resume_false_interruption": True},
-        "preemptive_generation": {"enabled": True},
+        "preemptive_generation": {"enabled": True, "preemptive_tts": True},
     }
 
 NEVER_PROMISE = [
@@ -267,7 +273,7 @@ async def guard_stream(chunks):
 # Env: LIVEKIT_URL/API_KEY/API_SECRET (LiveKit Cloud free), OPENAI_API_KEY
 # (STT+LLM+TTS default), API_URL/API_TOKEN (backend, role ai).
 # Swap providers via env later; English only this phase.
-PROMPT_VERSION = "2026-12-13-p0"
+PROMPT_VERSION = "2026-12-13-latency-vapi"
 def prompt_hash() -> str:
     import hashlib
     return hashlib.sha256(agent_instructions().encode()).hexdigest()[:12]
@@ -283,9 +289,12 @@ def agent_instructions() -> str:
             "caller uses another language, reply in simple English, record the "
             "language preference + phone for callback, never fake fluency. "
             "HUMAN FEEL: max 2 short sentences (~25 words) per turn, then "
-            "stop. Contractions always. Acknowledge before each question "
-            "and vary it (Got it / Okay thanks / Perfect / No problem), "
-            "never the same ack twice in a row. Mirror the caller's words "
+            "stop. Contractions always. NEVER start a reply with 'Got it' "
+            "or any fixed opener; answer directly first, acknowledge only "
+            "sometimes (at most every other turn, varied: Okay thanks / "
+            "Perfect / No problem), never the same ack twice in a row. "
+            "If caller just says hello, greet back warmly and ask what "
+            "happened to their glass. Mirror the caller's words "
             "briefly. Banned robot phrases: Certainly, Absolutely, As an "
             "AI, I understand your frustration, kindly provide, your "
             "request has been noted. If interrupted, stop, do not resume "
@@ -398,7 +407,7 @@ async def entrypoint(ctx):  # pragma: no cover - live only
     session, agent = build_session(call_id=ctx.room.name or "",
                                    caller_phone=caller)
     await session.start(agent=agent, room=ctx.room)
-    await session.say(GREETING)
+    await session.say(GREETING, allow_interruptions=True)
 
 if __name__ == "__main__":  # pragma: no cover
     if os.environ.get("LIVEKIT_URL"):

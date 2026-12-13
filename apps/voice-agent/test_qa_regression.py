@@ -166,11 +166,14 @@ class HumanFeel(unittest.TestCase):
     def test_turn_handling_config_values(self):
         from agent import turn_handling_config
         cfg = turn_handling_config()
-        self.assertEqual(cfg["endpointing"]["min_delay"], 0.45)
+        self.assertEqual(cfg["endpointing"]["min_delay"], 0.3)
         self.assertGreaterEqual(cfg["endpointing"]["max_delay"], 2.5)
         self.assertTrue(cfg["interruption"]["enabled"])
         self.assertTrue(cfg["interruption"]["resume_false_interruption"])
         self.assertTrue(cfg["preemptive_generation"]["enabled"])
+        self.assertTrue(cfg["preemptive_generation"]["preemptive_tts"])
+        self.assertLessEqual(cfg["interruption"]["min_duration"], 0.2)
+        self.assertLessEqual(cfg["endpointing"]["max_delay"], 2.5)
 
     def test_instructions_carry_human_feel(self):
         from agent import agent_instructions
@@ -193,6 +196,19 @@ class VoiceBrain(unittest.TestCase):
                        "did I say that right", "spell it for me",
                        "never guess a familiar spelling"):
             self.assertIn(needle, text)
+
+
+
+class LatencyVapiAdoption(unittest.TestCase):
+    def test_no_got_it_opener_anywhere(self):
+        from agent import SHORT_ACKS, agent_instructions, GREETING
+        self.assertNotIn("Got it.", SHORT_ACKS)
+        self.assertIn("NEVER start a reply with 'Got it'", agent_instructions())
+        self.assertFalse(GREETING.lower().startswith("got it"))
+    def test_greeting_first_short_discloses(self):
+        from agent import GREETING
+        self.assertIn("AI receptionist", GREETING)
+        self.assertLessEqual(len(GREETING.split()), 20)
 
 
 if __name__ == "__main__":
