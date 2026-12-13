@@ -1,0 +1,75 @@
+/* Serverless demo voice session endpoint (POST /api/demo/token).
+ * Public client demo, no login. Credentials stay server-side in env:
+ * DEMO_VOICE_URL, DEMO_VOICE_KEY, DEMO_VOICE_SECRET, DEMO_VOICE_AGENT_NAME
+ * (DEMO_AGENT_NAME also accepted). Response is generic { url, token }.
+ * Not configured = 503 honest; demo page then shows its sample fallback.
+ * Basic per-IP rate limit (in-memory, per instance). */
+const crypto = require("node:crypto");
+
+const hits = new Map(); // ip -> [timestamps]
+const LIMIT = 20;
+const WINDOW_MS = 3600e3;
+
+function send(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+function clientIp(req) {
+  const fwd = req.headers && req.headers["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd) return fwd.split(",")[0].trim();
+  return (req.socket && req.socket.remoteAddress) || "unknown";
+}
+
+module.exports = function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return send(res, 405, { error: "method not allowed" });
+  }
+  const url = process.env.DEMO_VOICE_URL || "";
+  const key = process.env.DEMO_VOICE_KEY || "";
+  const secret = process.env.DEMO_VOICE_SECRET || "";
+  const agentName =
+    process.env.DEMO_VOICE_AGENT_NAME || process.env.DEMO_AGENT_NAME || "";
+  if (!url || !key || !secret) {
+    return send(res, 503, { error: "live voice not switched on yet" });
+  }
+  const ip = clientIp(req);
+  const nowMs = Date.now();
+  const recent = (hits.get(ip) || []).filter((t) => nowMs - t < WINDOW_MS);
+  if (recent.length >= LIMIT) {
+    return send(res, 429, { error: "demo limit reached, try later" });
+  }
+  recent.push(nowMs);
+  hits.set(ip, recent);
+
+  const room = "demo-" + crypto.randomBytes(6).toString("hex");
+  const identity = "visitor-" + crypto.randomBytes(6).toString("hex");
+  const nowS = Math.floor(nowMs / 1000);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const payload = {
+    iss: key,
+    sub: identity,
+    nbf: nowS,
+    exp: nowS + 900,
+    name: "Demo visitor",
+    video: {
+      room,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true,
+    },
+    ...(agentName
+      ? { roomConfig: { agents: [{ agentName }] } }
+      : {}),
+  };
+  const unsigned = b64({ alg: "HS256", typ: "JWT" }) + "." + b64(payload);
+  const sig = crypto
+    .createHmac("sha256", secret)
+    .update(unsigned)
+    .digest("base64url");
+  return send(res, 200, { url, token: unsigned + "." + sig });
+};

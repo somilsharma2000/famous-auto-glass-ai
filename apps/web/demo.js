@@ -17,6 +17,8 @@
   }
 
   function validTokenEndpoint(value) {
+    // Same-origin relative endpoint (e.g. /api/demo/token) is allowed.
+    if (typeof value === "string" && /^\/[A-Za-z0-9/_-]+$/.test(value)) return true;
     try {
       var u = new URL(value);
       if (u.protocol === "https:") return true;
@@ -53,7 +55,7 @@
       }
     }
 
-    var voiceEndpoint = cfg.voiceEndpoint || "";
+    var voiceEndpoint = cfg.tokenEndpoint || cfg.voiceEndpoint || "";
     var voiceUrl = cfg.voiceUrl || "";
 
     if (voiceEndpoint) {

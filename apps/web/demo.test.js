@@ -17,6 +17,11 @@ test("voice endpoint from server config only, must be https", () => {
   assert.equal(demo.resolveConfig("", { voiceEndpoint: "http://api.example.com/demo/token" }).mode, "error");
   // Query params cannot configure voice (client link stays clean).
   assert.equal(demo.resolveConfig("?voiceEndpoint=https://api.example.com/x", {}).configured, false);
+  // Same-origin serverless endpoint via tokenEndpoint.
+  const rel = demo.resolveConfig("", { tokenEndpoint: "/api/demo/token" });
+  assert.equal(rel.configured, true);
+  assert.equal(rel.voiceEndpoint, "/api/demo/token");
+  assert.equal(demo.resolveConfig("", { tokenEndpoint: "//evil.example.com/x" }).mode, "error");
 });
 
 test("secrets in the URL are refused", () => {
