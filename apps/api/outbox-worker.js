@@ -50,7 +50,12 @@ async function processOutbox(db, { env = process.env, sender = null, limit = 20 
   }
   let sent = 0, failed = 0, skippedNoRecipient = 0;
   for (const row of rows) {
-    const payload = JSON.parse(row.payload || '{}');
+    let payload;
+    try { payload = JSON.parse(row.payload || '{}'); } catch {
+      // F-16: one corrupt row must not kill all alerts — dead-letter it.
+      db.prepare("UPDATE outbox SET status='FAILED', attempts=attempts+1, last_error='corrupt payload' WHERE id=?").run(row.id);
+      failed++; continue;
+    }
     try {
       const to = payload.to || cfg.alertTo;
       if (!to) { skippedNoRecipient++; continue; } // config gap, not a send failure

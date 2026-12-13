@@ -175,6 +175,12 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
     const t = token || process.env.API_TOKEN || '';
     tokenList = t ? [{ token: t, tenant_id: 'famous-auto-glass', role: 'owner', user_id: 'owner-local' }] : [];
   }
+  // F-06: malformed token entries must never crash auth or widen access.
+  tokenList = (Array.isArray(tokenList) ? tokenList : []).filter((e) =>
+    e && typeof e.token === 'string' && e.token.length > 0 &&
+    typeof e.tenant_id === 'string' && e.tenant_id &&
+    ['owner', 'manager', 'technician', 'ai'].includes(e.role) &&
+    typeof e.user_id === 'string' && e.user_id);
 
   function send(res, code, obj) {
     const body = JSON.stringify(obj);
@@ -206,7 +212,12 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         return { tenant_id: e.tenant_id, role: e.role, user_id: e.user_id, permissions: e.permissions || null };
       }
     }
-    return authLib.verifySession(given, process.env.SESSION_SECRET || '');
+    const sess = authLib.verifySession(given, process.env.SESSION_SECRET || '');
+    if (!sess) return null;
+    // F-07: removed/changed user loses access immediately, not at expiry.
+    const still = authLib.loadUsers().some((u) => u.user_id === sess.user_id &&
+      u.tenant_id === sess.tenant_id && u.role === sess.role);
+    return still ? sess : null;
   }
   const loginAttempts = new Map(); // ip -> [timestamps], brute-force brake
   let demoDay = ''; let demoCount = 0; // global demo spend brake
@@ -634,7 +645,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         }
         if (!optStr(b.tax_note, 200)) return send(res, 400, { error: 'invalid tax_note' });
         const price = Number(b.price_cad);
-        if (!Number.isFinite(price) || price <= 0 || price > 100000) {
+        if (!Number.isFinite(price) || price < 0.01 || price > 100000) {
           return send(res, 400, { error: 'price_cad must be a positive amount' });
         }
         // approved_by comes from authenticated identity, NEVER body text
@@ -788,6 +799,7 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         if (!lead) return send(res, 404, { error: 'lead not found' });
         if (lead.status !== 'APPROVED') return send(res, 409, { error: `cannot book from status ${lead.status}; customer must approve quotation first` });
         if (!b.scheduled_for || Number.isNaN(Date.parse(b.scheduled_for))) return send(res, 400, { error: 'scheduled_for (date/time) required' });
+        if (Date.parse(b.scheduled_for) < Date.now() - 5 * 60e3) return send(res, 400, { error: 'scheduled_for cannot be in the past' });
         if (!optStr(b.technician, 120)) return send(res, 400, { error: 'invalid technician' });
         const existingJob = db.prepare("SELECT id FROM jobs WHERE tenant_id=? AND lead_id=? AND status<>'CANCELLED'").get(auth.tenant_id, lead.id);
         if (existingJob) return send(res, 409, { error: 'job already booked for this lead', job_id: existingJob.id });
