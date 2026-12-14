@@ -259,19 +259,20 @@
     }
 
     busy = true;
+    var latency = { tap: performance.now() }; window.__fagLatency = latency;
     els.talkBtn.disabled = true;
     syncTalkBar();
     setStatus("Connecting… your browser will ask for microphone permission.", "");
 
     setStatus("Connecting… (step 1 of 3)", "");
     Promise.all([requestToken(cfg), withTimeout(loadVoiceLib(), LIB_MS, "voice library")])
-      .then(function (r) { return { conn: r[0], LK: r[1] }; })
+      .then(function (r) { latency.token_ready_ms = Math.round(performance.now() - latency.tap); return { conn: r[0], LK: r[1] }; })
       .then(function (x) {
         var LK = x.LK;
         room = new LK.Room({ adaptiveStream: true, dynacast: true });
 
         room.on(LK.RoomEvent.ParticipantConnected, function () {
-          agentJoined = true;
+          agentJoined = true; latency.agent_join_ms = Math.round(performance.now() - latency.tap);
           setStatus("The AI receptionist has joined. Connecting her voice…", "ok");
         });
         if (LK.RoomEvent.TranscriptionReceived) {
@@ -289,6 +290,8 @@
             var el = track.attach();
             el.autoplay = true;
             els.agentAudio.appendChild(el);
+            latency.agent_audio_ms = Math.round(performance.now() - latency.tap);
+            if (window.console) console.info("[voice-latency]", latency);
             if (agentWaitTimer) { clearTimeout(agentWaitTimer); agentWaitTimer = null; }
             setStatus("You are talking to the AI receptionist. Say hello — " +
                       "for example, “My windshield is cracked.”", "ok");

@@ -841,5 +841,27 @@
   });
 })();
 </script>
+<div id="adminLoginGate" hidden style="position:fixed;inset:0;z-index:50;background:rgba(23,25,29,.55);display:none;align-items:center;justify-content:center;padding:18px">
+ <form id="adminLoginForm" style="background:#fff;border-radius:24px;padding:28px;max-width:420px;width:100%">
+  <h2>Owner login</h2><p class="muted">Sign in to open Admin.</p>
+  <label>Username<input id="adminUser" autocomplete="username" required style="display:block;width:100%;min-height:50px;margin:6px 0 14px"></label>
+  <label>Password<input id="adminPass" type="password" autocomplete="current-password" required style="display:block;width:100%;min-height:50px;margin:6px 0 14px"></label>
+  <button type="submit" style="width:100%;min-height:52px;border-radius:999px;background:#AA0019;color:#fff;font-weight:800;border:0">Log in</button>
+  <p id="adminLoginMsg" role="status" class="muted"></p>
+ </form></div>
+<script>
+(function(){var gate=document.getElementById("adminLoginGate");
+ function show(){gate.hidden=false;gate.style.display="flex";}
+ fetch("/health",{headers:{accept:"application/json"}}).then(function(r){return r.json();}).then(function(h){
+   // Only gate when a real server login is configured; static preview stays honest device-local.
+   if(h&&h.login_configured&&!sessionStorage.getItem("fag_session"))show();
+ }).catch(function(){});
+ document.getElementById("adminLoginForm").addEventListener("submit",function(ev){ev.preventDefault();
+  fetch("/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.getElementById("adminUser").value.trim(),password:document.getElementById("adminPass").value})})
+  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"login failed");return j;});})
+  .then(function(j){sessionStorage.setItem("fag_session",j.session);gate.hidden=true;gate.style.display="none";})
+  .catch(function(e){document.getElementById("adminLoginMsg").textContent=e.message;});
+ });})();
+</script>
 </body>
 </html>

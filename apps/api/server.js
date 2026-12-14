@@ -942,6 +942,18 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         audit(db, auth.tenant_id, auth.user_id, 'callback_scheduled', 'lead', lead.id, { callback_at: b.callback_at });
         return send(res, 200, { lead: leadRow(db, lead.id, auth.tenant_id) });
       }
+      // Alerts visibility: owner can prove pending/sent/failed without PII.
+      if (path === '/alerts/status' && req.method === 'GET') {
+        if (!can(auth, 'reports.view')) return send(res, 403, { error: 'no permission: reports.view' });
+        const rows = db.prepare('SELECT status, COUNT(*) n, MIN(created_at) oldest FROM outbox WHERE tenant_id=? GROUP BY status').all(auth.tenant_id);
+        const counts = { PENDING: 0, SENT: 0, FAILED: 0 };
+        let oldestPending = null;
+        for (const r of rows) { counts[r.status] = r.n; if (r.status === 'PENDING') oldestPending = r.oldest; }
+        return send(res, 200, { counts, oldest_pending_at: oldestPending,
+          email_configured: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.ALERT_EMAIL_TO),
+          whatsapp_auto_send: false,
+          note: 'WhatsApp is one-click ready-to-send until client WABA/payment; email sends only when configured. Pending is never reported as delivered.' });
+      }
       if (path === '/outbox/process' && req.method === 'POST') {
         if (!can(auth, 'outbox.process')) return send(res, 403, { error: 'no permission: outbox.process' });
         return send(res, 200, await processOutbox(db));

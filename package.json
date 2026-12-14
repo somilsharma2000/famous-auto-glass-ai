@@ -6,6 +6,6 @@
   },
   "scripts": {
     "start": "node apps/api/server.js",
-    "test": "node --test apps/api/*.test.js apps/web/demo.test.js tests/demo-token.test.js tests/demo-leads.test.js tests/admin-portal.test.js tests/phase5-dashboard.test.js tests/owner-audit.test.js && node tests/e2e-journey.js && python3 apps/voice-agent/test_agent_guards.py && python3 apps/voice-agent/test_qa_regression.py"
+    "test": "node --test apps/api/*.test.js apps/web/demo.test.js tests/demo-token.test.js tests/demo-leads.test.js tests/admin-portal.test.js tests/phase5-dashboard.test.js tests/owner-audit.test.js tests/owner-fixes.test.js && node tests/e2e-journey.js && python3 apps/voice-agent/test_agent_guards.py && python3 apps/voice-agent/test_qa_regression.py"
   }
 }
