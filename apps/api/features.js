@@ -15,6 +15,8 @@ function financialConfig(env = process.env) {
     maxRetries: num('MAX_RETRIES', 5),             // FL13 retry cap
     costPerMinCents: num('COST_PER_MIN_CENTS', 15), // estimate, CAD cents
     dailyBudgetCents: num('DAILY_BUDGET_CENTS', 5000),
+    monthlyBudgetCents: num('MONTHLY_BUDGET_CENTS', 15000), // hard monthly cap (estimate)
+    perCallCostCapCents: num('PER_CALL_COST_CAP_CENTS', 150), // hard per-call cap
   };
 }
 function assessCall(input = {}, cfg = financialConfig()) {
@@ -25,9 +27,12 @@ function assessCall(input = {}, cfg = financialConfig()) {
   if (duration > cfg.maxCallSec) flags.push('over_max_duration');
   if (silence >= cfg.silenceTimeoutSec) flags.push('silence_timeout');
   if (retries > cfg.maxRetries) flags.push('retry_cap_exceeded');
-  // Billable minutes capped at max duration: runaway session cannot bill forever.
-  const billableSec = Math.min(duration, cfg.maxCallSec);
-  const estCostCents = Math.ceil((billableSec / 60) * cfg.costPerMinCents);
+  // Billable capped by BOTH max duration and per-call cost cap.
+  const capSec = Math.floor((cfg.perCallCostCapCents / cfg.costPerMinCents) * 60);
+  const billableSec = Math.min(duration, cfg.maxCallSec, capSec);
+  const estCostCents = Math.min(cfg.perCallCostCapCents,
+    Math.ceil((billableSec / 60) * cfg.costPerMinCents));
+  if (duration > capSec) flags.push('per_call_cost_cap');
   return { duration_sec: duration, billable_sec: billableSec, est_cost_cents: estCostCents,
     cost_is_estimate: true, flags,
     action: flags.includes('silence_timeout') ? 'end_call_silence'
@@ -77,4 +82,13 @@ function conversionFunnel(counts = {}) {
     lead_to_quote_pct: pct(quoted, leads), quote_to_approved_pct: pct(approved, quoted),
     lead_to_job_pct: pct(jobs, leads) };
 }
-module.exports = { financialConfig, assessCall, classifyIntelligence, recoveryReasons, conversionFunnel };
+function budgetStatus(spendCents, cfg = financialConfig()) {
+  const spend = Math.max(0, Number(spendCents) || 0);
+  return { spend_cents: spend, monthly_budget_cents: cfg.monthlyBudgetCents,
+    monthly_alert: spend >= cfg.monthlyBudgetCents * 0.8,
+    monthly_exceeded: spend >= cfg.monthlyBudgetCents,
+    // Budget hit = alert + human fallback, never silent AI off / lost lead.
+    action: spend >= cfg.monthlyBudgetCents ? 'alert_and_human_fallback'
+      : spend >= cfg.monthlyBudgetCents * 0.8 ? 'alert_owner' : 'continue' };
+}
+module.exports = { financialConfig, assessCall, budgetStatus, classifyIntelligence, recoveryReasons, conversionFunnel };

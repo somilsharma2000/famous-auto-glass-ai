@@ -207,7 +207,7 @@ class LatencyVapiAdoption(unittest.TestCase):
         self.assertFalse(GREETING.lower().startswith("got it"))
     def test_greeting_first_short_discloses(self):
         from agent import GREETING
-        self.assertIn("AI receptionist", GREETING)
+        self.assertIn("AI assistant", GREETING)
         self.assertLessEqual(len(GREETING.split()), 20)
 
 

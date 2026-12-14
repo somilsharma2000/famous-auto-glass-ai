@@ -24,11 +24,11 @@ function clientIp(req) {
   return (req.socket && req.socket.remoteAddress) || "unknown";
 }
 
-async function sharedCapHit(cap) {
+async function sharedCapHit(cap, period) {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
   const tok = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
   if (!url || !tok) return false;
-  const day = new Date().toISOString().slice(0,10);
+  const day = period || new Date().toISOString().slice(0,10);
   const r = await fetch(url.replace(/\/$/,""), { method:"POST",
     headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json"},
     body: JSON.stringify(["INCR","fag:demo:token:"+day]) });
@@ -70,6 +70,10 @@ module.exports = async function handler(req, res) {
   }
   if (await sharedCapHit(dailyCap).catch(() => true))
     return send(res, 429, { error: "Please try again tomorrow" });
+  // Monthly cap: demo minutes cannot drain the month budget.
+  const monthlyCap = Math.max(1, parseInt(process.env.DEMO_MONTHLY_CAP || '3000', 10) || 3000);
+  if (await sharedCapHit(monthlyCap, 'month-' + day.slice(0,7)).catch(() => true))
+    return send(res, 429, { error: "Please try again later" });
   globalCount++;
   recent.push(nowMs);
   hits.set(ip, recent);
@@ -82,7 +86,7 @@ module.exports = async function handler(req, res) {
     iss: key,
     sub: identity,
     nbf: nowS,
-    exp: nowS + 900,
+    exp: nowS + 600, // per-call cap: 10 min max session
     name: "Demo visitor",
     video: {
       room,

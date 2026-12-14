@@ -904,10 +904,16 @@ function createServer({ dbPath, token, tokens, _testFailAfterCallInsert } = {}) 
         const jobs = db.prepare("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND status<>'CANCELLED'").get(T).n;
         const today = new Date(); today.setHours(0,0,0,0);
         const todayCost = db.prepare('SELECT COALESCE(SUM(est_cost_cents),0) n FROM calls WHERE tenant_id=? AND created_at>=?').get(T, today.toISOString()).n;
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        const monthCost = db.prepare('SELECT COALESCE(SUM(est_cost_cents),0) n FROM calls WHERE tenant_id=? AND created_at>=?').get(T, monthStart.toISOString()).n;
+        const budget = feat.budgetStatus(monthCost, cfg);
         return send(res, 200, { ...agg, cost_is_estimate: true, currency: 'CAD',
           cost_per_lead_cents: leads ? Math.round(agg.est_cost_cents / leads) : null,
           cost_per_job_cents: jobs ? Math.round(agg.est_cost_cents / jobs) : null,
           today_est_cost_cents: todayCost, daily_budget_cents: cfg.dailyBudgetCents,
+          month_est_cost_cents: monthCost, monthly_budget_cents: cfg.monthlyBudgetCents,
+          monthly_alert: budget.monthly_alert, monthly_exceeded: budget.monthly_exceeded,
+          per_call_cost_cap_cents: cfg.perCallCostCapCents, budget_action: budget.action,
           budget_alert: todayCost >= cfg.dailyBudgetCents,
           note: 'Estimate only. Reconcile with provider invoices. Budget hit = alert + human fallback, never silent AI off.' });
       }

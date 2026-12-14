@@ -863,5 +863,25 @@
   .catch(function(e){document.getElementById("adminLoginMsg").textContent=e.message;});
  });})();
 </script>
+<script>
+/* Owner numbers wired to real hosted leads (session required).
+   No session / no leads = dash, never invented. Cost = estimate. */
+(function(){
+  var session=sessionStorage.getItem("fag_session"); if(!session) return;
+  fetch("/api/leads?limit=500",{headers:{Authorization:"Bearer "+session}})
+   .then(function(r){return r.ok?r.json():null;}).then(function(j){
+    if(!j||!Array.isArray(j.leads))return;
+    var leads=j.leads, jobs=leads.filter(function(l){return l.status==="BOOKED"||l.status==="DONE";}).length;
+    var quoted=leads.filter(function(l){return ["QUOTED","BOOKED","DONE"].indexOf(l.status)>=0;}).length;
+    var cost=leads.reduce(function(a,l){return a+(Number(l.est_cost_cents)||0);},0);
+    var waiting=leads.filter(function(l){return l.status==="NEW"||l.status==="CONTACTED";}).length;
+    function set(k,v){var el=document.querySelector('[data-report="'+k+'"]');if(el)el.textContent=v;}
+    set("calls",leads.length);set("customers",leads.length);set("quotations",quoted);set("jobs",jobs);
+    set("cost-per-lead",leads.length?("$"+(cost/leads.length/100).toFixed(2)+" est."):"—");
+    set("cost-per-job",jobs?("$"+(cost/jobs/100).toFixed(2)+" est."):"—");
+    set("recovery-waiting",waiting);
+   }).catch(function(){});
+})();
+</script>
 </body>
 </html>

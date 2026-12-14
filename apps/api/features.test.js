@@ -7,7 +7,7 @@ const { createServer } = require('./server');
 
 test('A: duration/silence/retry caps + capped cost', () => {
   const r = feat.assessCall({ duration_sec: 3600, silence_sec: 30, retry_attempt: 9 });
-  assert.deepEqual(r.flags.sort(), ['over_max_duration', 'retry_cap_exceeded', 'silence_timeout']);
+  assert.deepEqual(r.flags.sort(), ['over_max_duration', 'per_call_cost_cap', 'retry_cap_exceeded', 'silence_timeout']);
   assert.equal(r.billable_sec, 600); assert.equal(r.est_cost_cents, 150);
   assert.equal(r.cost_is_estimate, true); assert.equal(r.action, 'end_call_silence');
   assert.equal(feat.assessCall({ duration_sec: 120 }).est_cost_cents, 30);
