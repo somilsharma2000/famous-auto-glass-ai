@@ -45,3 +45,15 @@ forwarding + voicemail off, paid hosting, legal/privacy review,
   full enquiry fields, non-blocking POST, honest not-saved reply,
   never-promise guard on spoken output (sentence-buffered tts_node).
   LiveKit session still unproven — needs keys + live call.
+
+## Reality batch 2026-12-14 — hosted serverless backend
+Live proof before batch: `/api/health` ok (deploy 7171a47),
+`/api/demo/leads` storage=shared-demo-store — Upstash env IS live on Vercel.
+NEW serverless endpoints (same free store): `POST /api/calls`
+(idempotent, bearer HOSTED_API_TOKEN or session, price-promise rejected),
+`GET /api/leads` (login required), `POST /api/auth/login`
+(DASHBOARD_USERS_JSON + SESSION_SECRET), `GET /api/alerts/status`.
+Alert delivery: pending unless ALERT_WEBHOOK_URL configured — pending is
+never called delivered. Devil: Redis != Postgres/RLS; tenant isolation,
+backup/restore, real alert channel, env secrets in Vercel and founder
+voice retest remain BLOCKED external. No env = honest 503.

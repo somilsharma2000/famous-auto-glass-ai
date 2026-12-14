@@ -852,12 +852,12 @@
 <script>
 (function(){var gate=document.getElementById("adminLoginGate");
  function show(){gate.hidden=false;gate.style.display="flex";}
- fetch("/health",{headers:{accept:"application/json"}}).then(function(r){return r.json();}).then(function(h){
+ fetch("/api/health",{headers:{accept:"application/json"}}).then(function(r){return r.json();}).then(function(h){
    // Only gate when a real server login is configured; static preview stays honest device-local.
    if(h&&h.login_configured&&!sessionStorage.getItem("fag_session"))show();
  }).catch(function(){});
  document.getElementById("adminLoginForm").addEventListener("submit",function(ev){ev.preventDefault();
-  fetch("/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.getElementById("adminUser").value.trim(),password:document.getElementById("adminPass").value})})
+  fetch("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:document.getElementById("adminUser").value.trim(),password:document.getElementById("adminPass").value})})
   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"login failed");return j;});})
   .then(function(j){sessionStorage.setItem("fag_session",j.session);gate.hidden=true;gate.style.display="none";})
   .catch(function(e){document.getElementById("adminLoginMsg").textContent=e.message;});
